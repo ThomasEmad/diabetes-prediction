@@ -13,11 +13,11 @@
   "test": 20153
  },
  "quality_before": {
-  "completeness": 92.6,
+  "completeness": 96.4,
   "uniqueness": 100.0,
   "structure": 92.0,
   "consistency": 94.8,
-  "overall": 94.3
+  "overall": 95.8
  },
  "quality_after": {
   "completeness": 96.0,
@@ -38,21 +38,21 @@
   },
   {
    "model": "Random Forest",
-   "accuracy": 0.6996,
-   "precision_<30": 0.1722,
-   "recall_<30": 0.4765,
-   "f1_<30": 0.253,
+   "accuracy": 0.6995,
+   "precision_<30": 0.1731,
+   "recall_<30": 0.4807,
+   "f1_<30": 0.2546,
    "f1_weighted": 0.7524,
-   "roc_auc": 0.6467
+   "roc_auc": 0.6484
   },
   {
    "model": "Voting (LR+DT+RF)",
-   "accuracy": 0.6775,
-   "precision_<30": 0.1665,
-   "recall_<30": 0.5044,
-   "f1_<30": 0.2503,
-   "f1_weighted": 0.7365,
-   "roc_auc": 0.6475
+   "accuracy": 0.6761,
+   "precision_<30": 0.166,
+   "recall_<30": 0.5058,
+   "f1_<30": 0.25,
+   "f1_weighted": 0.7354,
+   "roc_auc": 0.6482
   },
   {
    "model": "AdaBoost",
@@ -66,11 +66,11 @@
   {
    "model": "Decision Tree",
    "accuracy": 0.61,
-   "precision_<30": 0.1564,
-   "recall_<30": 0.6039,
-   "f1_<30": 0.2484,
+   "precision_<30": 0.1565,
+   "recall_<30": 0.6044,
+   "f1_<30": 0.2486,
    "f1_weighted": 0.6846,
-   "roc_auc": 0.6269
+   "roc_auc": 0.6273
   },
   {
    "model": "Logistic Regression",
@@ -84,10 +84,10 @@
   {
    "model": "SVM (8k sample)",
    "accuracy": 0.705,
-   "precision_<30": 0.1585,
+   "precision_<30": 0.1586,
    "recall_<30": 0.4096,
    "f1_<30": 0.2286,
-   "f1_weighted": 0.7547,
+   "f1_weighted": 0.7548,
    "roc_auc": 0.6077
   },
   {
@@ -104,20 +104,20 @@
   {
    "model": "Bagging (DT)",
    "accuracy": 0.7188,
-   "precision_<30": 0.1801,
-   "recall_<30": 0.4603,
-   "f1_<30": 0.2589,
+   "precision_<30": 0.18,
+   "recall_<30": 0.4598,
+   "f1_<30": 0.2587,
    "f1_weighted": 0.7659,
-   "roc_auc": 0.6544
+   "roc_auc": 0.6542
   },
   {
    "model": "Voting (LR+DT+RF)",
-   "accuracy": 0.6775,
-   "precision_<30": 0.1665,
-   "recall_<30": 0.5044,
-   "f1_<30": 0.2503,
-   "f1_weighted": 0.7365,
-   "roc_auc": 0.6475
+   "accuracy": 0.6761,
+   "precision_<30": 0.166,
+   "recall_<30": 0.5058,
+   "f1_<30": 0.25,
+   "f1_weighted": 0.7354,
+   "roc_auc": 0.6482
   },
   {
    "model": "AdaBoost",
@@ -130,12 +130,12 @@
   },
   {
    "model": "Extra Trees",
-   "accuracy": 0.6497,
-   "precision_<30": 0.155,
-   "recall_<30": 0.5128,
-   "f1_<30": 0.2381,
-   "f1_weighted": 0.7155,
-   "roc_auc": 0.6217
+   "accuracy": 0.6421,
+   "precision_<30": 0.1501,
+   "recall_<30": 0.5049,
+   "f1_<30": 0.2315,
+   "f1_weighted": 0.7096,
+   "roc_auc": 0.6206
   }
  ],
  "experiment": [
@@ -146,8 +146,8 @@
   },
   {
    "variant": "all columns, no scaling",
-   "cv_f1_mean": 0.2414,
-   "cv_f1_std": 0.0096
+   "cv_f1_mean": 0.2444,
+   "cv_f1_std": 0.0082
   },
   {
    "variant": "top 20 features by F-score",
@@ -171,49 +171,49 @@
  },
  "best_name": "Gradient Boosting",
  "leakage": {
-  "leaked": 0.2574,
+  "leaked": 0.2575,
   "clean": 0.2404
  },
  "importance": [
   {
    "feature": "number_inpatient",
-   "importance": 0.2438
+   "importance": 0.2117
   },
   {
    "feature": "discharge_disposition_id",
-   "importance": 0.07
+   "importance": 0.0772
   },
   {
    "feature": "diag_3",
-   "importance": 0.0558
-  },
-  {
-   "feature": "num_medications",
-   "importance": 0.0545
+   "importance": 0.061
   },
   {
    "feature": "diag_2",
-   "importance": 0.0537
+   "importance": 0.0567
+  },
+  {
+   "feature": "num_medications",
+   "importance": 0.0551
   },
   {
    "feature": "diag_1",
-   "importance": 0.0517
+   "importance": 0.054
   },
   {
    "feature": "num_lab_procedures",
-   "importance": 0.0454
+   "importance": 0.0499
   },
   {
    "feature": "number_emergency",
-   "importance": 0.0422
+   "importance": 0.0477
   },
   {
    "feature": "number_diagnoses",
-   "importance": 0.0418
+   "importance": 0.0405
   },
   {
    "feature": "age",
-   "importance": 0.0387
+   "importance": 0.0349
   }
  ],
  "class_balance": [
@@ -230,14 +230,6 @@
  ],
  "missing_top": [
   {
-   "column": "weight",
-   "dtype": "object",
-   "missing": 98569,
-   "missing_%": 96.86,
-   "unique": 9,
-   "suggested": "drop or flag"
-  },
-  {
    "column": "max_glu_serum",
    "dtype": "object",
    "missing": 96420,
@@ -252,54 +244,6 @@
    "missing_%": 83.28,
    "unique": 3,
    "suggested": "drop or flag"
-  },
-  {
-   "column": "medical_specialty",
-   "dtype": "object",
-   "missing": 49949,
-   "missing_%": 49.08,
-   "unique": 72,
-   "suggested": "drop or flag"
-  },
-  {
-   "column": "payer_code",
-   "dtype": "object",
-   "missing": 40256,
-   "missing_%": 39.56,
-   "unique": 17,
-   "suggested": "impute"
-  },
-  {
-   "column": "race",
-   "dtype": "object",
-   "missing": 2273,
-   "missing_%": 2.23,
-   "unique": 5,
-   "suggested": "impute"
-  },
-  {
-   "column": "diag_3",
-   "dtype": "object",
-   "missing": 1423,
-   "missing_%": 1.4,
-   "unique": 789,
-   "suggested": "impute"
-  },
-  {
-   "column": "diag_2",
-   "dtype": "object",
-   "missing": 358,
-   "missing_%": 0.35,
-   "unique": 748,
-   "suggested": "impute"
-  },
-  {
-   "column": "diag_1",
-   "dtype": "object",
-   "missing": 21,
-   "missing_%": 0.02,
-   "unique": 716,
-   "suggested": "impute"
   },
   {
    "column": "acarbose",
@@ -324,9 +268,66 @@
    "missing_%": 0.0,
    "unique": 17,
    "suggested": "impute"
+  },
+  {
+   "column": "admission_type_id",
+   "dtype": "int64",
+   "missing": 0,
+   "missing_%": 0.0,
+   "unique": 8,
+   "suggested": "impute"
+  },
+  {
+   "column": "age",
+   "dtype": "object",
+   "missing": 0,
+   "missing_%": 0.0,
+   "unique": 10,
+   "suggested": "impute"
+  },
+  {
+   "column": "change",
+   "dtype": "object",
+   "missing": 0,
+   "missing_%": 0.0,
+   "unique": 2,
+   "suggested": "impute"
+  },
+  {
+   "column": "chlorpropamide",
+   "dtype": "object",
+   "missing": 0,
+   "missing_%": 0.0,
+   "unique": 4,
+   "suggested": "impute"
+  },
+  {
+   "column": "citoglipton",
+   "dtype": "object",
+   "missing": 0,
+   "missing_%": 0.0,
+   "unique": 1,
+   "suggested": "impute"
+  },
+  {
+   "column": "diabetesMed",
+   "dtype": "object",
+   "missing": 0,
+   "missing_%": 0.0,
+   "unique": 2,
+   "suggested": "impute"
+  },
+  {
+   "column": "diag_1",
+   "dtype": "object",
+   "missing": 0,
+   "missing_%": 0.0,
+   "unique": 717,
+   "suggested": "impute"
   }
  ],
  "load_log": [
-  "Loaded with pandas, '?' read as missing (192,849 cells)."
+  "Missing before conversion: 181,168 cells. The '?' marker hid another 192,852.",
+  "After converting '?' and 'Unknown/Invalid' to missing: 374,020 cells (7.4% of the file)."
  ]
 }

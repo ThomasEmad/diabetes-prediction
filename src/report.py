@@ -199,13 +199,10 @@ def build_pdf_report(ctx: Dict, out_path, title: str = "30-Day Hospital Readmiss
 
     # ---------- 3. cleaning ----------
     story.append(Paragraph("3. Data understanding and cleaning", ss["H1x"]))
-    story.append(Paragraph(
-        "The first pass is mechanical and recorded: the loader trims whitespace inside cells, converts placeholder "
-        "tokens (\"NaN\", \"?\", \"N/A\", empty) into true missing values, fixes column names, converts text columns "
-        "that are really numbers, and reports what it changed. On the raw hospital file this matters at scale: the "
-        "\"?\" placeholder appears 192,849 times, and the diagnosis codes arrive as text because a few rows hold "
-        "letter codes (V57, E849), so they are converted to numbers where that is honest and left alone where it is not.",
-        ss["Bodyx"]))
+    story.append(Paragraph(ctx.get("cleaning_intro",
+        "The cleaning is driven by what the data is missing and what it says inconsistently, not by a list of "
+        "columns to remove: count the missing, find the junk values, convert them, count again, check duplicates, "
+        "then decide."), ss["Bodyx"]))
     q = ctx.get("quality", {}) or {}
     if q.get("scores"):
         s = q["scores"]

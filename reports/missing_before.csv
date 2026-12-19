@@ -1,13 +1,6 @@
 column,dtype,missing,missing_%,unique,suggested
-weight,object,98569,96.86,9,drop or flag
 max_glu_serum,object,96420,94.75,3,drop or flag
 A1Cresult,object,84748,83.28,3,drop or flag
-medical_specialty,object,49949,49.08,72,drop or flag
-payer_code,object,40256,39.56,17,impute
-race,object,2273,2.23,5,impute
-diag_3,object,1423,1.4,789,impute
-diag_2,object,358,0.35,748,impute
-diag_1,object,21,0.02,716,impute
 acarbose,object,0,0.0,4,impute
 acetohexamide,object,0,0.0,2,impute
 admission_source_id,int64,0,0.0,17,impute
@@ -17,6 +10,9 @@ change,object,0,0.0,2,impute
 chlorpropamide,object,0,0.0,4,impute
 citoglipton,object,0,0.0,1,impute
 diabetesMed,object,0,0.0,2,impute
+diag_1,object,0,0.0,717,impute
+diag_2,object,0,0.0,749,impute
+diag_3,object,0,0.0,790,impute
 discharge_disposition_id,int64,0,0.0,26,impute
 encounter_id,int64,0,0.0,101766,impute
 examide,object,0,0.0,1,impute
@@ -28,6 +24,7 @@ glipizide-metformin,object,0,0.0,2,impute
 glyburide,object,0,0.0,4,impute
 glyburide-metformin,object,0,0.0,4,impute
 insulin,object,0,0.0,4,impute
+medical_specialty,object,0,0.0,73,impute
 metformin,object,0,0.0,4,impute
 metformin-pioglitazone,object,0,0.0,2,impute
 metformin-rosiglitazone,object,0,0.0,2,impute
@@ -41,7 +38,9 @@ number_emergency,int64,0,0.0,33,impute
 number_inpatient,int64,0,0.0,21,impute
 number_outpatient,int64,0,0.0,39,impute
 patient_nbr,int64,0,0.0,71518,impute
+payer_code,object,0,0.0,18,impute
 pioglitazone,object,0,0.0,4,impute
+race,object,0,0.0,6,impute
 readmitted,object,0,0.0,3,impute
 repaglinide,object,0,0.0,4,impute
 rosiglitazone,object,0,0.0,4,impute
@@ -49,3 +48,4 @@ time_in_hospital,int64,0,0.0,14,impute
 tolazamide,object,0,0.0,3,impute
 tolbutamide,object,0,0.0,2,impute
 troglitazone,object,0,0.0,2,impute
+weight,object,0,0.0,10,impute

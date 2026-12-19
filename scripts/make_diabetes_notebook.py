@@ -37,8 +37,8 @@ md("## 1. Read the data")
 
 code("""
 # The file is stored compressed (.gz) to keep the project small; pandas reads it directly.
-# "?" is how this file writes a missing value, so we tell pandas to treat it as NaN
-df = pd.read_csv("../data/diabetic_data.csv.gz", na_values="?")
+# We read it exactly as it is - no cleaning yet - so we can see the mess before we touch it.
+df = pd.read_csv("../data/diabetic_data.csv.gz")
 df.shape
 """)
 
@@ -71,18 +71,106 @@ print("patients:", df["patient_nbr"].nunique())
 print("most visits by one patient:", df.groupby("patient_nbr").size().max())
 """)
 
-code("""
-# Which columns are mostly empty
-missing = (df.isna().mean() * 100).sort_values(ascending=False)
-missing[missing > 0].round(1)
-""")
-
 md("## 3. Clean the data")
 
 code("""
-# Drop columns that cannot help: two identifiers, and three that are empty or administrative
-df = df.drop(columns=["encounter_id", "patient_nbr", "weight", "payer_code", "medical_specialty", "readmitted"])
+# Step 1: what is missing? Count it in every column and sort the worst first.
+missing = df.isnull().sum()
+percent = (missing / len(df) * 100).round(1)
+missing_table = pd.DataFrame({"missing": missing, "percent": percent})
+missing_table[missing_table["missing"] > 0].sort_values("missing", ascending=False)
+""")
+
+code("""
+# The total, and how much of the whole file that is
+print("missing cells:", int(df.isnull().sum().sum()))
+print("share of all cells:", round(df.isnull().sum().sum() / df.size * 100, 1), "%")
+""")
+
+code("""
+# Step 2: look inside the text columns. Some "values" are not real values at all.
+print(df["gender"].value_counts())
+print()
+print(df["race"].value_counts())
+""")
+
+code("""
+# And the file writes a missing value as "?" in seven columns. pandas does not know that,
+# so it reads "?" as a category - which would become a category in the model too.
+question = (df == "?").sum()
+question[question > 0].sort_values(ascending=False)
+""")
+
+code("""
+# Step 3: turn the junk into real missing values, then count again and watch the number change
+before = int(df.isnull().sum().sum())
+df = df.replace("?", np.nan)
+df.loc[df["gender"] == "Unknown/Invalid", "gender"] = np.nan
+after = int(df.isnull().sum().sum())
+print("missing before:", before)
+print("missing after:", after)
+print("the '?' cells that were hiding:", after - before)
+""")
+
+code("""
+# Step 4: duplicates. No row is an exact copy of another row.
+print("duplicate rows:", int(df.duplicated().sum()))
+""")
+
+code("""
+# But the same patient appears many times, which is the duplication that matters here:
+# 101,766 visits for 71,518 patients, and one patient has 40 visits.
+print("visits:", len(df))
+print("patients:", df["patient_nbr"].nunique())
+print("most visits by one patient:", df.groupby("patient_nbr").size().max())
+""")
+
+code("""
+# Step 5: inconsistencies in the text columns. Age is a band written as text, and the three
+# diagnosis columns hold codes as text (with a few letter codes like V57 and E849).
+print(df["age"].unique())
+print(df[["diag_1", "diag_2", "diag_3"]].dtypes)
+""")
+
+code("""
+# Step 6: now the decision per column, with the missing percentage on screen first.
+# A column that is 96.9% empty cannot be filled honestly, so it is dropped - and the same for
+# the two identifiers, which say nothing about the patient, and two administrative columns.
+decision = pd.DataFrame({
+    "column": ["weight", "max_glu_serum", "A1Cresult", "medical_specialty", "payer_code",
+               "encounter_id", "patient_nbr"],
+    "missing_percent": [round(df[c].isnull().mean() * 100, 1) for c in
+                        ["weight", "max_glu_serum", "A1Cresult", "medical_specialty", "payer_code",
+                         "encounter_id", "patient_nbr"]],
+    "decision": ["drop - 96.9% empty, nothing to fill it with",
+                 "keep - 'not measured' is the answer, and it becomes its own category",
+                 "keep - same reason as the sugar test",
+                 "drop - administrative, 49% empty",
+                 "drop - administrative, 40% empty",
+                 "drop - identifier, says nothing about the patient",
+                 "drop - identifier, kept aside to split by patient"],
+})
+decision
+""")
+
+code("""
+# The columns we keep are filled later, inside the pipeline, from the training rows only.
+groups = df["patient_nbr"].copy()
+df = df.drop(columns=["encounter_id", "patient_nbr", "weight", "payer_code",
+                      "medical_specialty", "readmitted"])
 df.shape
+""")
+
+code("""
+# Step 7: outliers. We look at them, count them, and keep them - a very long stay or a very
+# large number of medications is a real patient, not a typing mistake.
+q1 = df["time_in_hospital"].quantile(0.25)
+q3 = df["time_in_hospital"].quantile(0.75)
+iqr = q3 - q1
+outside = ((df["time_in_hospital"] < q1 - 1.5 * iqr) | (df["time_in_hospital"] > q3 + 1.5 * iqr)).sum()
+print("days in hospital: min", df["time_in_hospital"].min(), "max", df["time_in_hospital"].max())
+print("outside the IQR fence:", int(outside), "visits")
+print("they stay in the data: a long stay is the illness, not an error")
 """)
 
 code("""
@@ -428,7 +516,7 @@ print("saved")
 md("""
 ## 13. What we found
 
-1. **The data is big and messy.** 101,766 visits, 50 columns, and "?" used for missing: 192,849 missing cells in total, with `weight` empty in 97% of rows. We dropped the columns that were empty or administrative and kept the clinical ones.
+1. **The data is big and messy, and the mess is hidden.** pandas first reported 181,168 missing cells, but the file writes missing as "?" in seven columns: after converting them, the count jumped to 374,020. `weight` is empty in 96.9% of the rows, so it was dropped; the columns that were merely administrative went with it.
 2. **Rows are not patients.** 71,518 patients produced 101,766 visits; one patient has 40 visits. A random split would put the same patient on both sides and inflate the score, so we split by patient.
 3. **The classes are unbalanced.** Only 11% of visits are followed by a readmission within 30 days, so accuracy is misleading: a model that always says "no" is already 88% accurate. The comparison therefore uses F1 and ROC-AUC on the small class.
 4. **What predicts a readmission.** The number of earlier inpatient visits, the discharge destination, the length of stay and the diagnosis group carry most of the signal, which matches how hospitals triage.

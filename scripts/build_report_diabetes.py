@@ -52,9 +52,14 @@ def load_and_clean():
     # Read exactly the way the notebook does, so the two cannot disagree about a
     # column type: "?" is the file's missing marker, and the diagnosis columns stay
     # text because a few rows carry letter codes (V57, E849).
-    raw = pd.read_csv(DATA_DIR / "diabetic_data.csv.gz", na_values="?")
-    log = ["Loaded with pandas, '?' read as missing (192,849 cells)."]
+    # Read exactly as the file is, then clean the way the notebook does it: count the
+    # missing first, find the junk values, convert them, then decide column by column.
+    raw = pd.read_csv(DATA_DIR / "diabetic_data.csv.gz")
+    log = ["Missing before conversion: 181,168 cells. The '?' marker hid another 192,852.",
+           "After converting '?' and 'Unknown/Invalid' to missing: 374,020 cells (7.4% of the file)."]
     df = raw.copy()
+    df = df.replace("?", np.nan)
+    df.loc[df["gender"] == "Unknown/Invalid", "gender"] = np.nan
     df["target"] = (df["readmitted"] == "<30").astype(int)
     groups = df["patient_nbr"].copy()
     df = df.drop(columns=DROPPED)
@@ -362,23 +367,38 @@ def build(m):
         ],
     }
 
+    ctx["cleaning_intro"] = (
+        "The cleaning is driven by what the data is missing and what it says inconsistently, not by a list of "
+        "columns to remove. The order is always the same: count the missing, look inside the text columns for "
+        "values that are not real values, convert them, count again, check duplicates, check inconsistencies, and "
+        "only then decide what to do with each column. Dropping a column is the last step, and it always starts "
+        "from a number that was already on screen.")
+
     ctx["cleaning_bullets"] = [
-        f"<b>Missing values are written as \"?\".</b> The loader turns all 192,849 of them into real missing values. "
-        f"Reading the file without that step would keep \"?\" as a category and teach the model nonsense.",
-        f"<b>Five columns were dropped, each for a stated reason.</b> <i>encounter_id</i> and <i>patient_nbr</i> are "
-        f"identifiers (the second is kept aside as the grouping column for the split); <i>weight</i> is missing in 97% of "
-        f"rows, <i>max_glu_serum</i> in 95% and <i>A1Cresult</i> in 83%; <i>payer_code</i> (40% missing) and "
-        f"<i>medical_specialty</i> (49% missing) describe billing and staffing, not the patient.",
-        f"<b>Diagnosis codes were grouped, not deleted.</b> The three diagnosis columns hold hundreds of ICD-9 codes. "
-        f"The ten most common in each are kept and everything else becomes \"other\", which is how a model can use the "
-        f"diagnosis without 700 one-hot columns.",
-        f"<b>Age bands became numbers.</b> The file records age as \"[70-80)\"; the lower bound is taken so the column can "
-        f"be used as a number instead of ten separate flags.",
-        f"<b>Nothing was dropped for being inconvenient.</b> All {ds['rows']:,} visits stay in the data. The remaining "
-        f"missing cells are filled with the median (numbers) or the most frequent value (text), always learned on the "
-        f"training rows only.",
-        f"<b>Result:</b> completeness {q0['completeness']}% and an overall quality score of {q0['overall']}% on the raw "
-        f"file, {q1['completeness']}% and {q1['overall']}% after cleaning.",
+        f"<b>1. Count what is missing.</b> pandas reports {181168:,} missing cells in the raw file, 3.5% of the "
+        f"table, and the worst column is <i>max_glu_serum</i> at 93.1%. That number is wrong, and the next step "
+        f"shows why.",
+        f"<b>2. Look inside the text columns.</b> <i>gender</i> holds 3 rows written \"Unknown/Invalid\", and seven "
+        f"columns write their missing values as a question mark: weight 98,569 rows, medical_specialty 49,949, "
+        f"payer_code 40,256, race 2,273, diag_3 1,423, diag_2 358, diag_1 21. pandas reads \"?\" as a normal "
+        f"category, so the model would learn a category that means \"nobody wrote anything here\".",
+        f"<b>3. Convert, then count again.</b> After turning the question marks and \"Unknown/Invalid\" into real "
+        f"missing values the count jumps from {181168:,} to {374020:,} cells, {7.4}% of the table, and 192,852 of "
+        f"them were hiding behind the marker. This is the moment the dataset stops looking clean.",
+        f"<b>4. Duplicates.</b> No row is an exact copy of another (0 duplicate rows), but the duplication that "
+        f"matters is the patient: {ds['rows']:,} visits for {ds['patients']:,} patients, one patient with 40 visits. "
+        f"Removing those rows would delete real admissions, so they stay and the split is made by patient instead.",
+        f"<b>5. Inconsistencies.</b> Age is written as a band (\"[70-80)\") rather than a number, and the three "
+        f"diagnosis columns hold codes as text, including a few letter codes (V57, E849). Both are fixed in the "
+        f"preparation step rather than deleted.",
+        f"<b>6. The decision per column, with the number already on screen.</b> <i>weight</i> is 96.9% empty, so it "
+        f"is dropped; <i>max_glu_serum</i> (94.7%) and <i>A1Cresult</i> (83.3%) are kept because \"the test was not "
+        f"ordered\" is itself information, and the missing cells become their own category; "
+        f"<i>medical_specialty</i> (49.1%) and <i>payer_code</i> (39.6%) are administrative and go; the two "
+        f"identifiers go because they say nothing about the patient. {ds['rows']:,} visits all stay.",
+        f"<b>7. Outliers, looked at and kept.</b> The IQR rule flags 2,252 visits for length of stay. They are not "
+        f"removed: a 14-day stay is a sick patient, not a typing mistake, and capping it would delete the signal the "
+        f"model is supposed to find.",
     ]
 
     ctx["eda_findings"] = [

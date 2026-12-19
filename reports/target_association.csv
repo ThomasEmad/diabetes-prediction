@@ -31,7 +31,7 @@ admission_source_id,numeric,point-biserial r,0.006,0.0633837930760435
 A1Cresult,categorical,chi-square,0.005,0.8288735286566032
 chlorpropamide,categorical,chi-square,0.005,0.433317974796657
 nateglinide,categorical,chi-square,0.004,0.7028430754114379
-gender,categorical,chi-square,0.003,0.5386832905074449
+gender,categorical,chi-square,0.003,0.35884077972245254
 tolbutamide,categorical,chi-square,0.003,0.47986391516874494
 glyburide-metformin,categorical,chi-square,0.003,0.7555789096637494
 metformin-rosiglitazone,categorical,chi-square,0.002,1.0

@@ -334,12 +334,17 @@ elif page == "Data Cleaning":
     df = working()
     st.markdown("Work on a copy: every step is recorded, and you can always reset to the original file.")
     miss = cleaning.missing_table(df)
+    total_missing = int(df.isna().sum().sum())
     c1, c2, c3 = st.columns(3)
-    c1.metric("Missing cells", int(df.isna().sum().sum()))
+    c1.metric("Missing cells", total_missing)
     c2.metric("Columns with missing", int((df.isna().sum() > 0).sum()))
     c3.metric("Duplicate rows", int(df.duplicated().sum()))
+    st.caption(f"**Step 1 - count what is missing.** {total_missing:,} missing cells, "
+               f"{total_missing / df.size * 100:.1f}% of the whole table. The table below is sorted worst first, "
+               f"because that order is what decides the cleaning.")
 
-    tabs = st.tabs(["Missing values", "Duplicates & types", "Outliers", "Cleaning log"])
+    tabs = st.tabs(["1. Missing values", "2. Junk values", "3. Duplicates", "4. Types & inconsistencies",
+                    "5. Outliers", "Cleaning log"])
     with tabs[0]:
         if miss["missing"].sum() == 0:
             st.success("No missing values in the working data.")
@@ -370,9 +375,52 @@ elif page == "Data Cleaning":
                 st.success(f"Applied {len(log)} operation(s). Missing cells now: {int(new.isna().sum().sum())}")
                 st.rerun()
     with tabs[1]:
+        st.markdown("**Step 2 - look for values that are not real values.** A text column can be full of \"?\", "
+                    "\"Unknown\" or \"Invalid\", and pandas counts them as ordinary categories. Turn them into "
+                    "missing values first, then count again.")
+        junk_tokens = ["?", "??", "unknown", "invalid", "n/a", "na", "null", "none", "-"]
+        found = []
+        for col in df.columns:
+            if df[col].dtype == object:
+                counts = df[col].astype(str).str.strip().str.lower().value_counts()
+                hits = {tok: int(counts.get(tok, 0)) for tok in junk_tokens if counts.get(tok, 0) > 0}
+                if hits:
+                    found.append({"column": col, "junk_values": ", ".join(f"{k} ({v:,})" for k, v in hits.items()),
+                                  "cells": sum(hits.values())})
+        if ss.load_log:
+            st.caption("**What the loader already did when the file was opened:**")
+            for line in ss.load_log:
+                st.caption(f"· {line}")
+        if not found:
+            st.success("No junk markers are left in the text columns: the loader converted them when the file was "
+                       "opened, and the lines above say how many.")
+        else:
+            junk_table = pd.DataFrame(found).sort_values("cells", ascending=False)
+            st.dataframe(junk_table, use_container_width=True, hide_index=True)
+            st.caption(f"{int(junk_table['cells'].sum()):,} cells are markers rather than values.")
+            if st.button("Turn these markers into missing values", type="primary"):
+                new_df = df.copy()
+                for col in junk_table["column"]:
+                    new_df[col] = new_df[col].apply(
+                        lambda v: np.nan if isinstance(v, str) and v.strip().lower() in junk_tokens else v)
+                ss.df = new_df
+                ss.cleaning_log.append(
+                    f"Converted {int(junk_table['cells'].sum()):,} junk markers into missing values "
+                    f"(missing cells {total_missing:,} -> {int(new_df.isna().sum().sum()):,}).")
+                st.rerun()
+
+    with tabs[2]:
         c1, c2 = st.columns(2)
         with c1:
-            st.markdown("**Duplicates**")
+            st.markdown("**Step 3 - duplicates**")
+            st.caption(f"Exact duplicate rows: {int(df.duplicated().sum()):,}. A repeated patient is not a duplicate "
+                       f"row: deleting those visits would delete real admissions.")
+            id_like = [c for c in df.columns if df[c].nunique(dropna=True) < len(df) * 0.9]
+            if id_like:
+                pick = st.selectbox("Check repeats of", id_like, key="repeat_col")
+                n_unique = df[pick].nunique(dropna=True)
+                st.caption(f"{len(df):,} rows, {n_unique:,} distinct values of **{pick}**, "
+                           f"most repeats: {int(df.groupby(pick).size().max())}.")
             if st.button("Remove duplicate rows"):
                 new, log = cleaning.drop_duplicates(df)
                 ss.df = new
@@ -384,7 +432,12 @@ elif page == "Data Cleaning":
                 ss.df = new
                 ss.cleaning_log += log
                 st.rerun()
-        with c2:
+
+    with tabs[3]:
+        st.markdown("**Step 4 - types and inconsistencies.** Age arrives as a band like \"[70-80)\" and the diagnosis "
+                    "columns arrive as codes in text. Those are not missing and not duplicates: they need converting.")
+        t1, t2 = st.columns(2)
+        with t1:
             st.markdown("**Text to numeric**")
             cand = [c for c in df.columns if df[c].dtype == object and c != ss.target]
             cols = st.multiselect("Columns to convert", cand)
@@ -393,6 +446,7 @@ elif page == "Data Cleaning":
                 ss.df = new
                 ss.cleaning_log += log
                 st.rerun()
+        with t2:
             st.markdown("**Categorical consistency**")
             catcols = st.multiselect("Columns to normalise (trim, lower-case, unify synonyms)",
                                      [c for c in df.columns if df[c].dtype == object and c != ss.target])
@@ -401,7 +455,8 @@ elif page == "Data Cleaning":
                 ss.df = new
                 ss.cleaning_log += log
                 st.rerun()
-    with tabs[2]:
+
+    with tabs[4]:
         outl = quality.outlier_counts(df)
         if outl.empty:
             st.info("No numeric columns to inspect.")
@@ -420,7 +475,7 @@ elif page == "Data Cleaning":
                 ss.df = new
                 ss.cleaning_log += log
                 st.rerun()
-    with tabs[3]:
+    with tabs[5]:
         if not ss.cleaning_log:
             st.info("No cleaning steps applied yet in this session.")
         for line in ss.cleaning_log:
