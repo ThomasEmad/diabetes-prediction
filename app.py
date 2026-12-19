@@ -18,7 +18,7 @@ import pandas as pd
 import streamlit as st
 
 from src import cleaning, eda, io_utils, modeling, preprocessing, quality, viz
-from src.config import DATA_DIR, MODEL_DIR, REPORT_DIR, SHIPPED_MODEL
+from src.config import DATA_DIR, DEMO_SAMPLE_ROWS, MODEL_DIR, REPORT_DIR, SHIPPED_MODEL
 from src.report import build_pdf_report
 
 st.set_page_config(page_title="Hospital Readmission | Data Mining Project", page_icon="🏥", layout="wide")
@@ -119,10 +119,26 @@ def load_demo(which: str):
     return df, log
 
 
+def maybe_sample(df, name: str):
+    """Keep the hosted demo responsive by working on a stated sample.
+
+    Only active when the deployment sets DEMO_SAMPLE_ROWS; the note it returns is shown on the page so
+    nobody has to guess which numbers are on screen.
+    """
+    if not DEMO_SAMPLE_ROWS or len(df) <= DEMO_SAMPLE_ROWS:
+        return df, None
+    small = df.sample(n=DEMO_SAMPLE_ROWS, random_state=42).reset_index(drop=True)
+    note = (f"The hosted demo runs on a {DEMO_SAMPLE_ROWS:,}-row sample of {name} so it stays fast to click. "
+            f"The notebook, the report and the slides use all {len(df):,} rows.")
+    return small, note
+
+
 def init_state():
     ss = st.session_state
     if "df" not in ss:
         df, log = load_demo("diabetes")
+        df, note = maybe_sample(df, "the diabetes file")
+        ss.sample_note = note
         ss.df = df
         ss.raw_df = None          # the file is re-read on reset instead of holding a second copy in memory
         ss.load_log = log
@@ -215,6 +231,7 @@ with st.sidebar:
     if src == "Demo: Diabetes readmission (UCI, 101,766 rows)":
         if ss.source_name != "diabetic_data.csv.gz (UCI demo)":
             df, log = load_demo("diabetes")
+            df, ss.sample_note = maybe_sample(df, "the diabetes file")
             reset_data(df, "diabetic_data.csv.gz (UCI demo)", log)
     elif src == "Demo: CKD (400 rows)":
         if ss.source_name != "uci_ckd.csv (UCI demo)":
@@ -229,6 +246,7 @@ with st.sidebar:
         if up is not None and ss.get("uploaded_name") != up.name:
             data = up.getvalue()
             df, log = load_csv_bytes(data, up.name)
+            df, ss.sample_note = maybe_sample(df, up.name)
             reset_data(df, up.name, log)
             ss.uploaded_name = up.name
         st.caption("Upload a CSV/XLSX to run the same pipeline on a new dataset.")
@@ -247,6 +265,8 @@ with st.sidebar:
     st.divider()
     st.caption(f"**Working data:** {ss.source_name}")
     st.caption(f"{working().shape[0]} rows x {working().shape[1]} columns")
+    if ss.get("sample_note"):
+        st.caption("**Sample:** " + ss.sample_note)
     if ss.cleaning_log:
         st.caption(f"{len(ss.cleaning_log)} cleaning step(s) applied")
     if st.button("Reset to original data", use_container_width=True):
@@ -266,6 +286,8 @@ with st.sidebar:
 st.title(page)
 st.markdown(f'<div class="kicker">{ss.source_name} &nbsp;·&nbsp; {working().shape[0]} rows &nbsp;·&nbsp; '
             f'{working().shape[1]} columns</div>', unsafe_allow_html=True)
+if ss.get("sample_note") and page in ("Dashboard", "Data Cleaning"):
+    st.info(ss.sample_note)
 
 
 # --------------------------------------------------------------------------------------

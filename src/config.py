@@ -39,6 +39,13 @@ MODEL_DIR = _writable(PROJECT_ROOT / "models")
 # even when the deployment mounts it read-only.
 SHIPPED_MODEL = PROJECT_ROOT / "models" / "readmission_model.joblib"
 
+# The hosted demo runs on a small free instance (0.1 CPU, 512 MB). Reading and re-profiling the full
+# 101,766-row file there takes 30-90 seconds per click and the session can drop, so the deployment sets
+# DEMO_SAMPLE_ROWS to run on a stated sample instead. Empty means no sampling: the local app, the notebook,
+# the report and the slides all use the full file.
+import os
+DEMO_SAMPLE_ROWS = int(os.environ.get("DEMO_SAMPLE_ROWS", "0") or 0)
+
 # Palette (Ink / Sand / Teal), used by every chart so the whole project reads as one piece.
 PALETTE = {
     "ink": "#251f21",
