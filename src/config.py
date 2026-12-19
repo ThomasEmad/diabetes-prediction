@@ -37,7 +37,7 @@ FIG_DIR = _writable(REPORT_DIR / "figures")
 MODEL_DIR = _writable(PROJECT_ROOT / "models")
 # The model that ships with the project is always read from the repository,
 # even when the deployment mounts it read-only.
-SHIPPED_MODEL = PROJECT_ROOT / "models" / "best_model.joblib"
+SHIPPED_MODEL = PROJECT_ROOT / "models" / "readmission_model.joblib"
 
 # Palette (Ink / Sand / Teal), used by every chart so the whole project reads as one piece.
 PALETTE = {

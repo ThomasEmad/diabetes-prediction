@@ -24,7 +24,7 @@ from sklearn.model_selection import GridSearchCV, StratifiedKFold, cross_val_sco
 from sklearn.naive_bayes import GaussianNB
 from sklearn.neighbors import KNeighborsClassifier
 from sklearn.pipeline import Pipeline
-from sklearn.svm import SVC
+from sklearn.svm import SVC, LinearSVC
 from sklearn.tree import DecisionTreeClassifier
 from sklearn.ensemble import RandomForestRegressor, GradientBoostingRegressor
 from sklearn.linear_model import LinearRegression, Ridge
@@ -40,9 +40,10 @@ def classification_zoo(random_state: int = RANDOM_STATE) -> Dict[str, BaseEstima
     return {
         "Logistic Regression": LogisticRegression(max_iter=2000, class_weight="balanced", random_state=random_state),
         "Decision Tree": DecisionTreeClassifier(random_state=random_state, class_weight="balanced"),
-        "Random Forest": RandomForestClassifier(n_estimators=300, random_state=random_state, class_weight="balanced"),
+        "Random Forest": RandomForestClassifier(n_estimators=200, max_depth=8, random_state=random_state,
+                                                 class_weight="balanced"),
         "KNN": KNeighborsClassifier(n_neighbors=5),
-        "SVM": SVC(kernel="rbf", probability=True, class_weight="balanced", random_state=random_state),
+        "SVM": SVC(kernel="rbf", class_weight="balanced", random_state=random_state),
         "Naive Bayes": GaussianNB(),
         "Gradient Boosting": GradientBoostingClassifier(random_state=random_state),
     }
@@ -62,26 +63,26 @@ def ensemble_zoo(random_state: int = RANDOM_STATE) -> Dict[str, BaseEstimator]:
     """Bagging, boosting, voting and stacking: one of each family."""
     return {
         "Bagging (DT)": BaggingClassifier(estimator=DecisionTreeClassifier(random_state=random_state),
-                                          n_estimators=100, random_state=random_state),
-        "AdaBoost": AdaBoostClassifier(n_estimators=200, random_state=random_state),
+                                          n_estimators=30, random_state=random_state),
+        "AdaBoost": AdaBoostClassifier(n_estimators=100, random_state=random_state),
         "Gradient Boosting": GradientBoostingClassifier(random_state=random_state),
-        "Extra Trees": ExtraTreesClassifier(n_estimators=300, random_state=random_state, class_weight="balanced"),
+        "Extra Trees": ExtraTreesClassifier(n_estimators=150, random_state=random_state, class_weight="balanced"),
         "Voting (LR+RF+SVM)": VotingClassifier(
             estimators=[
                 ("lr", LogisticRegression(max_iter=2000, class_weight="balanced")),
-                ("rf", RandomForestClassifier(n_estimators=200, random_state=random_state, class_weight="balanced")),
-                ("svm", SVC(kernel="rbf", probability=True, class_weight="balanced", random_state=random_state)),
+                ("rf", RandomForestClassifier(n_estimators=150, random_state=random_state, class_weight="balanced")),
+                ("svm", LinearSVC(class_weight="balanced", random_state=random_state, max_iter=5000)),
             ],
-            voting="soft",
+            voting="hard",
         ),
         "Stacking (LR+RF+SVM -> LR)": StackingClassifier(
             estimators=[
                 ("lr", LogisticRegression(max_iter=2000, class_weight="balanced")),
-                ("rf", RandomForestClassifier(n_estimators=200, random_state=random_state, class_weight="balanced")),
-                ("svm", SVC(kernel="rbf", probability=True, class_weight="balanced", random_state=random_state)),
+                ("rf", RandomForestClassifier(n_estimators=150, random_state=random_state, class_weight="balanced")),
+                ("svm", LinearSVC(class_weight="balanced", random_state=random_state, max_iter=5000)),
             ],
             final_estimator=LogisticRegression(max_iter=2000),
-            cv=5,
+            cv=3,
             n_jobs=-1,
         ),
     }
@@ -161,19 +162,59 @@ def cross_validate(estimator, X, y, cv: int = 5, scoring: str = "f1_weighted") -
 
 
 def train_many(models: Dict[str, BaseEstimator], preprocessor_factory, X_train, y_train, X_test, y_test,
-               task: str = "classification", cv: int = 5) -> Tuple[pd.DataFrame, Dict[str, Pipeline]]:
-    """Fit every model on the same preprocessing and collect one metrics row each."""
+               task: str = "classification", cv: int = 5,
+               cv_max_rows: int = 5000) -> Tuple[pd.DataFrame, Dict[str, Pipeline]]:
+    """Fit every model on the same preprocessing and collect one metrics row each.
+
+    Cross-validation refits the model ``cv`` times, so on a very large training
+    set it runs on a random slice of ``cv_max_rows`` rows: the score is there to
+    compare models against each other, and the held-out test set still scores
+    every model on the full test rows.
+    """
     rows, fitted = [], {}
+    # Models with a class_weight switch get it from their own settings. The ones
+    # without it (Gradient Boosting, AdaBoost) get the same idea as row weights,
+    # so an 11% positive class is not drowned out by the majority.
+    balanced_weights = None
+    if task == "classification":
+        from sklearn.utils.class_weight import compute_sample_weight
+        balanced_weights = compute_sample_weight("balanced", y_train)
+    if len(X_train) > cv_max_rows:
+        rng = np.random.default_rng(7)
+        keep = rng.choice(len(X_train), size=cv_max_rows, replace=False)
+        X_cv, y_cv = X_train.iloc[keep], y_train[keep]
+    else:
+        X_cv, y_cv = X_train, y_train
     for name, est in models.items():
         pipe = make_pipeline(preprocessor_factory(), est)
-        pipe.fit(X_train, y_train)
+        fitted_with_weights = False
+        if balanced_weights is not None and "class_weight" not in est.get_params():
+            try:
+                pipe.fit(X_train, y_train, model__sample_weight=balanced_weights)
+                fitted_with_weights = True
+            except TypeError:
+                fitted_with_weights = False  # KNN takes no row weights
+        if not fitted_with_weights:
+            pipe.fit(X_train, y_train)
         fitted[name] = pipe
         if task == "classification":
             m = evaluate_classifier(pipe, X_test, y_test)
-            cvres = cross_validate(pipe, X_train, y_train, cv=cv)
-            rows.append({"model": name, "accuracy": m["accuracy"], "precision": m["precision"],
-                         "recall": m["recall"], "f1": m["f1"], "roc_auc": m.get("roc_auc", np.nan),
-                         "cv_f1_mean": cvres["cv_mean"], "cv_f1_std": cvres["cv_std"]})
+            cvres = cross_validate(pipe, X_cv, y_cv, cv=cv)
+            row = {"model": name, "accuracy": m["accuracy"], "precision": m["precision"],
+                   "recall": m["recall"], "f1": m["f1"], "roc_auc": m.get("roc_auc", np.nan),
+                   "cv_f1_mean": cvres["cv_mean"], "cv_f1_std": cvres["cv_std"]}
+            # The small class is the one that matters when 11% of the rows are positive,
+            # and the weighted scores above hide it, so it gets its own columns.
+            per = m["report"]
+            named = {k: v for k, v in per.items()
+                     if isinstance(v, dict) and k not in ("accuracy", "macro avg", "weighted avg")}
+            if len(named) > 1:
+                small = min(named, key=lambda k: named[k].get("support", 0))
+                row["class"] = small
+                row["precision_small"] = round(float(named[small]["precision"]), 4)
+                row["recall_small"] = round(float(named[small]["recall"]), 4)
+                row["f1_small"] = round(float(named[small]["f1-score"]), 4)
+            rows.append(row)
         else:
             m = evaluate_regressor(pipe, X_test, y_test)
             rows.append({"model": name, **m})

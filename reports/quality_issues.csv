@@ -1,3 +1,0 @@
-severity,issue,detail
-high,Missing values,24 column(s) contain missing values; worst is 'rbc' at 38.0%.
-low,Outliers,11 numeric column(s) show IQR outliers; worst is 'sc' with 51 (13.32%).

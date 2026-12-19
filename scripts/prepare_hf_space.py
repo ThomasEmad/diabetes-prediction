@@ -14,8 +14,8 @@ ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "deploy" / "huggingface"
 
 README = """---
-title: CKD Prediction - Data Mining Project
-emoji: 🫘
+title: Hospital Readmission Prediction - Data Mining Project
+emoji: 🏥
 colorFrom: green
 colorTo: gray
 sdk: streamlit
@@ -25,11 +25,11 @@ pinned: false
 license: mit
 ---
 
-# Chronic Kidney Disease prediction
+# 30-Day Hospital Readmission prediction
 
 Interactive Streamlit application for the Data Mining final project.
 
-- Loads the UCI Chronic Kidney Disease dataset (400 patients, 24 clinical attributes) by default.
+- Loads the UCI Diabetes 130-US hospitals dataset (101,766 visits, 50 columns) by default.
 - Eight pages: Dashboard, Data Explorer, Data Cleaning, EDA, Visualization, Preprocessing, Machine Learning, Export.
 - Any CSV or Excel file can be uploaded; the general pages adapt to its columns.
 - Trained model and every analysis table are included, so the app works with no upload.
@@ -47,10 +47,13 @@ def main() -> None:
     shutil.copy(ROOT / "requirements.txt", OUT / "requirements.txt")
     shutil.copytree(ROOT / "src", OUT / "src", ignore=shutil.ignore_patterns("__pycache__"))
     (OUT / "data").mkdir()
-    for f in ("uci_ckd.csv", "titanic.csv"):
+    for f in ("diabetic_data.csv.gz", "uci_ckd.csv", "titanic.csv"):
         shutil.copy(ROOT / "data" / f, OUT / "data" / f)
     (OUT / "models").mkdir()
-    shutil.copy(ROOT / "models" / "best_model.joblib", OUT / "models" / "best_model.joblib")
+    for model in ("readmission_model.joblib", "best_model.joblib"):
+        src = ROOT / "models" / model
+        if src.exists():
+            shutil.copy(src, OUT / "models" / model)
     (OUT / "reports").mkdir()
     (OUT / "reports" / "screenshots").mkdir(parents=True, exist_ok=True)
     total = sum(p.stat().st_size for p in OUT.rglob("*") if p.is_file())

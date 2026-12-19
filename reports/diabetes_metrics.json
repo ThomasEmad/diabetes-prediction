@@ -1,0 +1,332 @@
+{
+ "dataset": {
+  "rows": 101766,
+  "cols": 50,
+  "patients": 71518,
+  "target_rate": 11.2,
+  "train": 81613,
+  "test": 20153,
+  "shared_patients": 0
+ },
+ "split": {
+  "train": 81613,
+  "test": 20153
+ },
+ "quality_before": {
+  "completeness": 92.6,
+  "uniqueness": 100.0,
+  "structure": 92.0,
+  "consistency": 94.8,
+  "overall": 94.3
+ },
+ "quality_after": {
+  "completeness": 96.0,
+  "uniqueness": 100.0,
+  "structure": 100.0,
+  "consistency": 94.7,
+  "overall": 97.6
+ },
+ "models": [
+  {
+   "model": "Gradient Boosting",
+   "accuracy": 0.6547,
+   "precision_<30": 0.1677,
+   "recall_<30": 0.5639,
+   "f1_<30": 0.2585,
+   "f1_weighted": 0.7198,
+   "roc_auc": 0.658
+  },
+  {
+   "model": "Random Forest",
+   "accuracy": 0.6996,
+   "precision_<30": 0.1722,
+   "recall_<30": 0.4765,
+   "f1_<30": 0.253,
+   "f1_weighted": 0.7524,
+   "roc_auc": 0.6467
+  },
+  {
+   "model": "Voting (LR+DT+RF)",
+   "accuracy": 0.6775,
+   "precision_<30": 0.1665,
+   "recall_<30": 0.5044,
+   "f1_<30": 0.2503,
+   "f1_weighted": 0.7365,
+   "roc_auc": 0.6475
+  },
+  {
+   "model": "AdaBoost",
+   "accuracy": 0.677,
+   "precision_<30": 0.1656,
+   "recall_<30": 0.5016,
+   "f1_<30": 0.249,
+   "f1_weighted": 0.7361,
+   "roc_auc": 0.6436
+  },
+  {
+   "model": "Decision Tree",
+   "accuracy": 0.61,
+   "precision_<30": 0.1564,
+   "recall_<30": 0.6039,
+   "f1_<30": 0.2484,
+   "f1_weighted": 0.6846,
+   "roc_auc": 0.6269
+  },
+  {
+   "model": "Logistic Regression",
+   "accuracy": 0.6604,
+   "precision_<30": 0.1579,
+   "recall_<30": 0.5035,
+   "f1_<30": 0.2404,
+   "f1_weighted": 0.7236,
+   "roc_auc": 0.6359
+  },
+  {
+   "model": "SVM (8k sample)",
+   "accuracy": 0.705,
+   "precision_<30": 0.1585,
+   "recall_<30": 0.4096,
+   "f1_<30": 0.2286,
+   "f1_weighted": 0.7547,
+   "roc_auc": 0.6077
+  },
+  {
+   "model": "Naive Bayes",
+   "accuracy": 0.1109,
+   "precision_<30": 0.1068,
+   "recall_<30": 0.9954,
+   "f1_<30": 0.1929,
+   "f1_weighted": 0.0299,
+   "roc_auc": 0.5004
+  }
+ ],
+ "ensembles": [
+  {
+   "model": "Bagging (DT)",
+   "accuracy": 0.7188,
+   "precision_<30": 0.1801,
+   "recall_<30": 0.4603,
+   "f1_<30": 0.2589,
+   "f1_weighted": 0.7659,
+   "roc_auc": 0.6544
+  },
+  {
+   "model": "Voting (LR+DT+RF)",
+   "accuracy": 0.6775,
+   "precision_<30": 0.1665,
+   "recall_<30": 0.5044,
+   "f1_<30": 0.2503,
+   "f1_weighted": 0.7365,
+   "roc_auc": 0.6475
+  },
+  {
+   "model": "AdaBoost",
+   "accuracy": 0.677,
+   "precision_<30": 0.1656,
+   "recall_<30": 0.5016,
+   "f1_<30": 0.249,
+   "f1_weighted": 0.7361,
+   "roc_auc": 0.6436
+  },
+  {
+   "model": "Extra Trees",
+   "accuracy": 0.6497,
+   "precision_<30": 0.155,
+   "recall_<30": 0.5128,
+   "f1_<30": 0.2381,
+   "f1_weighted": 0.7155,
+   "roc_auc": 0.6217
+  }
+ ],
+ "experiment": [
+  {
+   "variant": "all columns, standard scaling",
+   "cv_f1_mean": 0.2423,
+   "cv_f1_std": 0.0077
+  },
+  {
+   "variant": "all columns, no scaling",
+   "cv_f1_mean": 0.2414,
+   "cv_f1_std": 0.0096
+  },
+  {
+   "variant": "top 20 features by F-score",
+   "cv_f1_mean": 0.2571,
+   "cv_f1_std": 0.0114
+  },
+  {
+   "variant": "all columns, class weights on",
+   "cv_f1_mean": 0.2423,
+   "cv_f1_std": 0.0077
+  }
+ ],
+ "best": {
+  "model": "Gradient Boosting",
+  "accuracy": 0.6547,
+  "precision_<30": 0.1677,
+  "recall_<30": 0.5639,
+  "f1_<30": 0.2585,
+  "f1_weighted": 0.7198,
+  "roc_auc": 0.658
+ },
+ "best_name": "Gradient Boosting",
+ "leakage": {
+  "leaked": 0.2574,
+  "clean": 0.2404
+ },
+ "importance": [
+  {
+   "feature": "number_inpatient",
+   "importance": 0.2438
+  },
+  {
+   "feature": "discharge_disposition_id",
+   "importance": 0.07
+  },
+  {
+   "feature": "diag_3",
+   "importance": 0.0558
+  },
+  {
+   "feature": "num_medications",
+   "importance": 0.0545
+  },
+  {
+   "feature": "diag_2",
+   "importance": 0.0537
+  },
+  {
+   "feature": "diag_1",
+   "importance": 0.0517
+  },
+  {
+   "feature": "num_lab_procedures",
+   "importance": 0.0454
+  },
+  {
+   "feature": "number_emergency",
+   "importance": 0.0422
+  },
+  {
+   "feature": "number_diagnoses",
+   "importance": 0.0418
+  },
+  {
+   "feature": "age",
+   "importance": 0.0387
+  }
+ ],
+ "class_balance": [
+  {
+   "value": "not readmitted within 30 days",
+   "count": 90409,
+   "percent": 88.8
+  },
+  {
+   "value": "readmitted within 30 days",
+   "count": 11357,
+   "percent": 11.2
+  }
+ ],
+ "missing_top": [
+  {
+   "column": "weight",
+   "dtype": "object",
+   "missing": 98569,
+   "missing_%": 96.86,
+   "unique": 9,
+   "suggested": "drop or flag"
+  },
+  {
+   "column": "max_glu_serum",
+   "dtype": "object",
+   "missing": 96420,
+   "missing_%": 94.75,
+   "unique": 3,
+   "suggested": "drop or flag"
+  },
+  {
+   "column": "A1Cresult",
+   "dtype": "object",
+   "missing": 84748,
+   "missing_%": 83.28,
+   "unique": 3,
+   "suggested": "drop or flag"
+  },
+  {
+   "column": "medical_specialty",
+   "dtype": "object",
+   "missing": 49949,
+   "missing_%": 49.08,
+   "unique": 72,
+   "suggested": "drop or flag"
+  },
+  {
+   "column": "payer_code",
+   "dtype": "object",
+   "missing": 40256,
+   "missing_%": 39.56,
+   "unique": 17,
+   "suggested": "impute"
+  },
+  {
+   "column": "race",
+   "dtype": "object",
+   "missing": 2273,
+   "missing_%": 2.23,
+   "unique": 5,
+   "suggested": "impute"
+  },
+  {
+   "column": "diag_3",
+   "dtype": "object",
+   "missing": 1423,
+   "missing_%": 1.4,
+   "unique": 789,
+   "suggested": "impute"
+  },
+  {
+   "column": "diag_2",
+   "dtype": "object",
+   "missing": 358,
+   "missing_%": 0.35,
+   "unique": 748,
+   "suggested": "impute"
+  },
+  {
+   "column": "diag_1",
+   "dtype": "object",
+   "missing": 21,
+   "missing_%": 0.02,
+   "unique": 716,
+   "suggested": "impute"
+  },
+  {
+   "column": "acarbose",
+   "dtype": "object",
+   "missing": 0,
+   "missing_%": 0.0,
+   "unique": 4,
+   "suggested": "impute"
+  },
+  {
+   "column": "acetohexamide",
+   "dtype": "object",
+   "missing": 0,
+   "missing_%": 0.0,
+   "unique": 2,
+   "suggested": "impute"
+  },
+  {
+   "column": "admission_source_id",
+   "dtype": "int64",
+   "missing": 0,
+   "missing_%": 0.0,
+   "unique": 17,
+   "suggested": "impute"
+  }
+ ],
+ "load_log": [
+  "Loaded with pandas, '?' read as missing (192,849 cells)."
+ ]
+}

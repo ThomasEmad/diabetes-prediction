@@ -14,7 +14,7 @@ python scripts/prepare_hf_space.py                 # builds deploy/huggingface
 HF_TOKEN=hf_xxx python scripts/deploy_hf_space.py  # creates the Space and uploads
 ```
 
-The command prints the live URL: `https://huggingface.co/spaces/<account>/ckd-prediction`.
+The command prints the live URL: `https://huggingface.co/spaces/<account>/readmission-prediction`.
 A public Space can be opened by anyone with the link, which is what a discussion needs.
 
 ## Option B - Streamlit Community Cloud
@@ -22,7 +22,7 @@ A public Space can be opened by anyone with the link, which is what a discussion
 1. Push this project to a **public** GitHub repository.
 2. Sign in at https://share.streamlit.io with GitHub, click *New app*, pick the repo,
    set the main file to `app.py`.
-3. The app builds from `requirements.txt` and the CKD data loads by default.
+3. The app builds from `requirements.txt` and the diabetes readmission data loads by default.
 
 ## What the deployed app needs
 

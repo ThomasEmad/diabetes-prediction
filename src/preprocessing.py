@@ -59,10 +59,18 @@ def build_preprocessor(numeric_cols: Sequence[str], categorical_cols: Sequence[s
 
 
 def split_data(df: pd.DataFrame, target: str, features: Sequence[str], test_size: float = 0.2,
-               stratify: bool = True, random_state: int = 42) -> Tuple[pd.DataFrame, pd.DataFrame, pd.Series, pd.Series]:
+               stratify: bool = True, random_state: int = 42, groups: Optional[Sequence] = None):
+    """Train/test split. With ``groups`` (e.g. a patient id) the same group never
+    appears on both sides, which matters when one patient has many rows."""
     features = [c for c in dict.fromkeys(features) if c != target]  # unique, target excluded
     X = df[features]
     y = df[target]
+    if groups is not None:
+        from sklearn.model_selection import GroupShuffleSplit
+        g = pd.Series(list(groups), index=df.index) if len(groups) == len(df) else df[groups]
+        splitter = GroupShuffleSplit(n_splits=1, test_size=test_size, random_state=random_state)
+        train_idx, test_idx = next(splitter.split(X, y, groups=g))
+        return X.iloc[train_idx], X.iloc[test_idx], y.iloc[train_idx], y.iloc[test_idx]
     strat = y if (stratify and detect_task(y) == "classification" and y.nunique() > 1) else None
     return train_test_split(X, y, test_size=test_size, random_state=random_state, stratify=strat)
 

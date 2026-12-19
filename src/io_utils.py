@@ -29,13 +29,21 @@ def _read_csv_any(data, sep: Optional[str] = None) -> pd.DataFrame:
     """Read a CSV trying several encodings and, if needed, delimiter sniffing."""
     last_err: Optional[Exception] = None
     if isinstance(data, (str, Path)):
-        data = Path(data).read_bytes()
+        path = Path(data)
+        if path.suffix == ".gz":
+            import gzip
+            data = gzip.decompress(path.read_bytes())
+        else:
+            data = path.read_bytes()
     for enc in _ENCODINGS:
         try:
             raw = data
             if hasattr(data, "read"):
                 data.seek(0)
                 raw = data.read()
+            if isinstance(raw, bytes) and raw[:2] == b"\x1f\x8b":
+                import gzip
+                raw = gzip.decompress(raw)
             if isinstance(raw, bytes):
                 text = raw.decode(enc, errors="strict")
             else:

@@ -63,7 +63,7 @@ def _footer(canvas, doc):
     canvas.line(doc.leftMargin, 1.35 * cm, A4[0] - doc.rightMargin, 1.35 * cm)
     canvas.setFont("Helvetica", 7.5)
     canvas.setFillColor(INK2)
-    canvas.drawString(doc.leftMargin, 1.0 * cm, "CKD Prediction with Machine Learning - Data Mining Final Project")
+    canvas.drawString(doc.leftMargin, 1.0 * cm, "Hospital Readmission Prediction with Machine Learning - Data Mining Final Project")
     canvas.drawRightString(A4[0] - doc.rightMargin, 1.0 * cm, f"{doc.page}")
     canvas.restoreState()
 
@@ -100,6 +100,10 @@ def _figure(path, width_cm: float = 16.0, caption: str = "") -> List:
         from reportlab.lib.utils import ImageReader
         iw, ih = ImageReader(str(path)).getSize()
         h = width_cm * cm * ih / iw
+        max_h = 20.5 * cm  # a tall screenshot is scaled down instead of overflowing the page
+        if h > max_h:
+            width_cm = width_cm * max_h / h
+            h = max_h
         story.append(Image(str(path), width=width_cm * cm, height=h))
         if caption:
             story.append(Paragraph(caption, _styles()["Small"]))
@@ -122,7 +126,7 @@ def _kpi_row(items: Sequence[tuple]) -> Table:
     return t
 
 
-def build_pdf_report(ctx: Dict, out_path, title: str = "Chronic Kidney Disease Prediction with Machine Learning",
+def build_pdf_report(ctx: Dict, out_path, title: str = "30-Day Hospital Readmission Prediction with Machine Learning",
                      subtitle: str = "Data Mining Final Project - General Data Analysis & Machine Learning Requirements",
                      author: str = "Thomas Emad", course: str = "Data Mining",
                      include_app_section: bool = True) -> str:
@@ -146,7 +150,7 @@ def build_pdf_report(ctx: Dict, out_path, title: str = "Chronic Kidney Disease P
     story.append(Spacer(1, 1.0 * cm))
     acc = best.get("accuracy")
     story.append(_kpi_row([
-        (f"{ds.get('rows', '-')}", "Patients in the dataset"),
+        (f"{ds.get('rows', '-')}", ctx.get("rows_label", "Patients in the dataset")),
         (f"{ds.get('cols', '-')}", "Clinical attributes"),
         (f"{best.get('model', '-')}", "Best model"),
         (f"{acc:.1%}" if isinstance(acc, (int, float)) else "-", "Test accuracy"),
@@ -161,10 +165,10 @@ def build_pdf_report(ctx: Dict, out_path, title: str = "Chronic Kidney Disease P
     # ---------- 1. problem ----------
     story.append(Paragraph("1. Problem definition and objectives", ss["H1x"]))
     story.append(Paragraph(
-        "Chronic kidney disease (CKD) is a slow, often silent loss of kidney function. Early detection matters "
-        "because treatment can delay progression, and because a routine blood and urine panel already carries most "
-        "of the signal. The project asks a single supervised question: given 24 clinical and laboratory measurements "
-        "for one patient, is the patient <b>ckd</b> or <b>notckd</b>?", ss["Bodyx"]))
+        "A patient discharged from hospital either comes back within a month or does not, and the difference matters "
+        "to the patient, to the ward and to the budget. The project asks one supervised question: given everything "
+        "recorded about a hospital visit (patient background, diagnoses, medication, length of stay, test results), "
+        "will this patient be <b>readmitted within 30 days</b> or not?", ss["Bodyx"]))
     story.append(Paragraph("Objectives, as the brief sets them:", ss["H2x"]))
     for b in [
         "Understand and clean a real, messy clinical dataset, and justify every cleaning decision.",
@@ -178,17 +182,19 @@ def build_pdf_report(ctx: Dict, out_path, title: str = "Chronic Kidney Disease P
     # ---------- 2. dataset ----------
     story.append(Paragraph("2. Dataset", ss["H1x"]))
     story.append(Paragraph(
-        "The data is the <b>Chronic Kidney Disease</b> dataset from the UCI Machine Learning Repository "
-        "(donated by L. Rubini, 2015): 400 patient records, 24 clinical attributes and one class label. "
-        "It is a good fit for this project because it is genuinely dirty, not a toy: 11 of the 24 attributes are "
-        "nominal, the rest numeric, and most columns have missing values, some above 35%.", ss["Bodyx"]))
+        "The data is the <b>Diabetes 130-US hospitals</b> dataset from the UCI Machine Learning Repository "
+        "(Strack et al., 2014): 101,766 hospital visits from 130 US hospitals between 1999 and 2008, 50 columns and "
+        "71,518 distinct patients. It is a good fit for this project because it is real and messy at scale: it uses "
+        "\"?\" for missing, several columns are administrative rather than clinical, one patient can appear dozens "
+        "of times, and only 11% of the visits are followed by a readmission within 30 days.", ss["Bodyx"]))
     attrs = ctx.get("attribute_table")
     if isinstance(attrs, pd.DataFrame) and not attrs.empty:
-        story.append(_table(attrs, widths=[2.0 * cm, 2.0 * cm, 6.0 * cm, 4.0 * cm, 2.2 * cm], max_rows=26))
+        story.append(_table(attrs, widths=[3.3 * cm, 1.9 * cm, 5.4 * cm, 1.8 * cm, 3.0 * cm], max_rows=26))
     story.append(Paragraph(
-        "Source: UCI Machine Learning Repository, dataset 336, 'Chronic Kidney Disease' "
-        "(archive.ics.uci.edu/dataset/336/chronic+kidney+disease). The original file is kept unchanged in "
-        "<i>data/uci_ckd.csv</i>; all cleaning happens in code so the raw data stays auditable.", ss["Small"]))
+        "Source: UCI Machine Learning Repository, dataset 296, 'Diabetes 130-US hospitals for years 1999-2008' "
+        "(archive.ics.uci.edu/dataset/296/diabetes+130-us+hospitals+for+years+1999-2008). The original file is kept "
+        "unchanged in <i>data/diabetic_data.csv.gz</i>; all cleaning happens in code so the raw data stays auditable.",
+        ss["Small"]))
     story.append(Spacer(1, 8))
 
     # ---------- 3. cleaning ----------
@@ -196,8 +202,9 @@ def build_pdf_report(ctx: Dict, out_path, title: str = "Chronic Kidney Disease P
     story.append(Paragraph(
         "The first pass is mechanical and recorded: the loader trims whitespace inside cells, converts placeholder "
         "tokens (\"NaN\", \"?\", \"N/A\", empty) into true missing values, fixes column names, converts text columns "
-        "that are really numbers, and reports what it changed. On the raw UCI file this matters: several cells carry "
-        "stray tabs (\"\\tno\", \"ckd\\t\"), which would otherwise create phantom classes that look like real data.",
+        "that are really numbers, and reports what it changed. On the raw hospital file this matters at scale: the "
+        "\"?\" placeholder appears 192,849 times, and the diagnosis codes arrive as text because a few rows hold "
+        "letter codes (V57, E849), so they are converted to numbers where that is honest and left alone where it is not.",
         ss["Bodyx"]))
     q = ctx.get("quality", {}) or {}
     if q.get("scores"):
@@ -239,12 +246,11 @@ def build_pdf_report(ctx: Dict, out_path, title: str = "Chronic Kidney Disease P
         story.append(Paragraph("Descriptive statistics (numeric attributes)", ss["H2x"]))
         cols = ["column", "count", "mean", "median", "std", "min", "max", "skew"]
         story.append(_table(stats[cols], widths=[2.4 * cm, 1.6 * cm, 1.8 * cm, 1.8 * cm, 1.8 * cm, 1.6 * cm, 1.6 * cm, 1.6 * cm]))
+    caps = ctx.get("figure_captions", {}) or {}
     story.extend(_figure(figs.get("dist_hemo"), 15.0,
-                         "Figure 3 - Haemoglobin separates the two classes almost by itself."))
-    story.extend(_figure(figs.get("box_hemo"), 13.0, "Figure 4 - Haemoglobin by class (box plot)."))
-    story.extend(_figure(figs.get("heatmap"), 15.5,
-                         "Figure 5 - Correlation heatmap: haemoglobin, packed cell volume and red blood cell count "
-                         "are strongly correlated, which matters for feature selection."))
+                         caps.get("dist", "Figure 3 - Distribution of one variable by class.")))
+    story.extend(_figure(figs.get("box_hemo"), 13.0, caps.get("box", "Figure 4 - The same variable by class (box plot).")))
+    story.extend(_figure(figs.get("heatmap"), 15.5, caps.get("heatmap", "Figure 5 - Correlation heatmap.")))
     prof = ctx.get("class_profile")
     if isinstance(prof, pd.DataFrame) and not prof.empty:
         story.append(Paragraph("How the classes differ (difference in standard deviations)", ss["H2x"]))
@@ -282,30 +288,27 @@ def build_pdf_report(ctx: Dict, out_path, title: str = "Chronic Kidney Disease P
             f"The gap ({abs(leak['leaked'] - leak['clean']):.4f}) is the optimism the shortcut buys, and it is why "
             f"every number in this report comes from the pipeline.", ss["Bodyx"]))
     story.extend(_figure(figs.get("feature_scores"), 15.0,
-                         "Figure 6 - Univariate feature scores on the training split."))
+                         caps.get("feature_scores", "Figure 6 - The strongest splits in the forest.")))
 
     # ---------- 6. models ----------
     story.append(Spacer(1, 6))
     story.append(Paragraph("6. Machine learning models", ss["H1x"]))
-    story.append(Paragraph(
+    story.append(Paragraph(ctx.get("models_intro",
         "Seven individual classifiers from the brief were trained on identical preprocessing: logistic regression, "
-        "decision tree, random forest, KNN, SVM, naive Bayes and gradient boosting. Each was also tuned with "
-        "GridSearchCV on the training folds (the grids live in <i>src/modeling.py</i>), and each was cross-validated "
-        "with 5 stratified folds so a single lucky test split cannot decide the winner.", ss["Bodyx"]))
+        "decision tree, random forest, KNN, SVM, naive Bayes and gradient boosting."), ss["Bodyx"]))
     res = ctx.get("results")
     if isinstance(res, pd.DataFrame) and not res.empty:
         story.append(_table(res, widths=[3.6 * cm, 1.8 * cm, 1.9 * cm, 1.8 * cm, 1.6 * cm, 1.8 * cm, 2.0 * cm, 1.8 * cm]))
-    story.extend(_figure(figs.get("model_bar"), 15.0, "Figure 7 - Individual model comparison (weighted F1)."))
+    story.extend(_figure(figs.get("model_bar"), 15.0,
+                         caps.get("model_bar", "Figure 7 - Individual model comparison.")))
     story.extend(_figure(figs.get("confusion"), 9.0, "Figure 8 - Confusion matrix of the best model on the test split."))
     story.extend(_figure(figs.get("roc"), 9.0, "Figure 9 - ROC curve of the best model."))
 
     # ---------- 7. ensembles ----------
     story.append(Paragraph("7. Ensemble learning", ss["H1x"]))
-    story.append(Paragraph(
-        "Six ensemble strategies covering all three families were trained on the same split: bagging (bagged "
-        "decision trees, random forest, extra trees), boosting (AdaBoost, gradient boosting), soft voting and "
-        "stacking with a logistic meta-model. The comparison answers the brief's question directly: did combining "
-        "models help here, and why or why not?", ss["Bodyx"]))
+    story.append(Paragraph(ctx.get("ensembles_intro",
+        "Ensemble strategies covering the three families were trained on the same split: bagging, boosting, "
+        "soft voting and stacking."), ss["Bodyx"]))
     ens = ctx.get("ensembles")
     if isinstance(ens, pd.DataFrame) and not ens.empty:
         story.append(_table(ens, widths=[4.2 * cm, 1.8 * cm, 1.9 * cm, 1.8 * cm, 1.6 * cm, 1.8 * cm, 2.0 * cm, 1.8 * cm]))
@@ -319,9 +322,10 @@ def build_pdf_report(ctx: Dict, out_path, title: str = "Chronic Kidney Disease P
     story.append(Paragraph("8. Best model and interpretation", ss["H1x"]))
     acc = best.get("accuracy", 0) or 0
     f1 = best.get("f1", 0) or 0
+    label = ctx.get("best_metric_label", "weighted F1")
     line = (f"The saved model is <b>{best.get('model', 'n/a')}</b>, chosen on cross-validated F1 first and test "
             f"metrics second, with a preference for the simpler model when two were within noise of each other. "
-            f"Test accuracy {acc:.3f}, weighted F1 {f1:.3f}")
+            f"Test accuracy {acc:.3f}, {label} {f1:.3f}")
     if best.get("roc_auc"):
         line += f", ROC-AUC {best['roc_auc']:.3f}"
     story.append(Paragraph(line + ".", ss["Bodyx"]))
@@ -341,7 +345,7 @@ def build_pdf_report(ctx: Dict, out_path, title: str = "Chronic Kidney Disease P
         story.append(Paragraph(
             "The Streamlit application exposes the whole pipeline as eight pages: Dashboard, Data Explorer, Data "
             "Cleaning, EDA, Visualization, Preprocessing, Machine Learning and Export. Any CSV or Excel file can be "
-            "loaded, and the general pages adapt to whatever columns the file has; the CKD file ships as the default "
+            "loaded, and the general pages adapt to whatever columns the file has; the diabetes file ships as the default "
             "so the project can be demonstrated in one click.", ss["Bodyx"]))
         for shot, cap in ctx.get("app_shots", []):
             story.extend(_figure(shot, 15.5, cap))
@@ -356,9 +360,10 @@ def build_pdf_report(ctx: Dict, out_path, title: str = "Chronic Kidney Disease P
     # ---------- 11. reproducibility ----------
     story.append(Paragraph("11. Reproducibility", ss["H1x"]))
     story.append(Paragraph(
-        "All numbers in this report come from <i>python scripts/run_analysis.py</i>, which fixes the random seed at "
-        "42, writes every table to <i>reports/</i>, every figure to <i>reports/figures/</i> and the trained model to "
-        "<i>models/best_model.joblib</i>. The application runs with <i>streamlit run app.py</i>. The same pipeline "
+        "All numbers in this report come from <i>python scripts/build_report_diabetes.py</i>, which fixes the random "
+        "seed at 42, recomputes every table and figure into <i>reports/</i> and <i>reports/figures/</i>, and saves the "
+        "trained model to <i>models/readmission_model.joblib</i>. The step-by-step notebook "
+        "(<i>notebooks/diabetes_analysis_simple.ipynb</i>) repeats the same analysis cell by cell with its outputs stored. The application runs with <i>streamlit run app.py</i>. The same pipeline "
         "was re-run on a second dataset (Titanic) that played no part in development, to show that the general "
         "pages are dataset-independent; that run is recorded in <i>reports/flexibility_test.txt</i>.", ss["Bodyx"]))
     refs = ctx.get("references", [])

@@ -1,9 +1,9 @@
-"""CKD Prediction - interactive data analysis and machine learning application.
+"""Hospital Readmission - interactive data analysis and machine learning application.
 
 Run with:  streamlit run app.py
 
 The app is dataset-independent: every general page adapts to the columns of the
-loaded file. The CKD dataset ships as the default so the project can be
+loaded file. The diabetes readmission dataset ships as the default so the project can be
 demonstrated in one click.
 """
 from __future__ import annotations
@@ -21,7 +21,7 @@ from src import cleaning, eda, io_utils, modeling, preprocessing, quality, viz
 from src.config import DATA_DIR, MODEL_DIR, REPORT_DIR, SHIPPED_MODEL
 from src.report import build_pdf_report
 
-st.set_page_config(page_title="CKD Prediction | Data Mining Project", page_icon="🫘", layout="wide")
+st.set_page_config(page_title="Hospital Readmission | Data Mining Project", page_icon="🏥", layout="wide")
 
 # --------------------------------------------------------------------------------------
 # styling
@@ -107,18 +107,26 @@ def load_csv_bytes(data: bytes, name: str):
 
 
 def load_demo(which: str):
-    path = DATA_DIR / ("uci_ckd.csv" if which == "ckd" else "titanic.csv")
-    return io_utils.load_dataset(path)
+    """Built-in demo datasets. The diabetes file ships gzipped to keep the repo small."""
+    files = {"diabetes": "diabetic_data.csv.gz", "ckd": "uci_ckd.csv", "titanic": "titanic.csv"}
+    df, log = io_utils.load_dataset(DATA_DIR / files[which])
+    if which == "diabetes" and "readmitted" in df.columns:
+        # The raw column has three values (NO / >30 / <30). The demo adds the binary
+        # question the project answers: readmitted within 30 days, yes or no.
+        df["readmitted_30d"] = (df["readmitted"] == "<30").astype(int)
+        df = df.drop(columns=["readmitted"])
+        log = list(log) + ["Added binary target readmitted_30d (1 = readmitted within 30 days)."]
+    return df, log
 
 
 def init_state():
     ss = st.session_state
     if "df" not in ss:
-        df, log = load_demo("ckd")
+        df, log = load_demo("diabetes")
         ss.df = df
         ss.raw_df = df.copy()
         ss.load_log = log
-        ss.source_name = "uci_ckd.csv (UCI demo)"
+        ss.source_name = "diabetic_data.csv.gz (UCI demo)"
         ss.cleaning_log = []
         ss.target = "class" if "class" in df.columns else None
         ss.models = {}
@@ -175,13 +183,18 @@ init_state()
 ss = st.session_state
 
 with st.sidebar:
-    st.markdown("### CKD Prediction")
+    st.markdown("### Hospital Readmission")
     st.caption("Data Mining final project - interactive analysis")
 
     st.markdown("**Data source**")
-    src = st.radio("Source", ["Demo: CKD (UCI)", "Demo: Titanic", "Upload a file"],
+    src = st.radio("Source", ["Demo: Diabetes readmission (UCI, 101,766 rows)", "Demo: CKD (400 rows)",
+                              "Demo: Titanic", "Upload a file"],
                    label_visibility="collapsed", index=0)
-    if src == "Demo: CKD (UCI)":
+    if src == "Demo: Diabetes readmission (UCI, 101,766 rows)":
+        if ss.source_name != "diabetic_data.csv.gz (UCI demo)":
+            df, log = load_demo("diabetes")
+            reset_data(df, "diabetic_data.csv.gz (UCI demo)", log)
+    elif src == "Demo: CKD (400 rows)":
         if ss.source_name != "uci_ckd.csv (UCI demo)":
             df, log = load_demo("ckd")
             reset_data(df, "uci_ckd.csv (UCI demo)", log)
@@ -571,6 +584,16 @@ elif page == "Preprocessing":
     stratify = c2.checkbox("Stratified split", value=True)
     balance = c3.selectbox("Imbalance handling", ["class_weight (in models)", "random oversampling", "none"])
     fe = st.checkbox("Add derived ratio features (automatic feature engineering)", value=False)
+    id_like = [c for c in df.columns if c != tgt and df[c].nunique(dropna=True) > max(50, 0.2 * len(df))]
+    default_group = "patient_nbr" if "patient_nbr" in df.columns else "-"
+    group_col = st.selectbox(
+        "Keep the same patient on one side only (group column)",
+        ["-"] + id_like,
+        index=(["-"] + id_like).index(default_group) if default_group in id_like else 0,
+        help="When one patient has many rows, a random split puts the same patient in training and in the test set, "
+             "which inflates the score. Choose the patient id column to prevent it.")
+    if group_col != "-":
+        st.caption(f"Split by **{group_col}**: no {group_col} value will appear on both sides.")
 
     num = [c for c in feats if c in numeric_cols()]
     cat = [c for c in feats if c in categorical_cols() and c not in num]
@@ -580,9 +603,10 @@ elif page == "Preprocessing":
         ss.feature_list = feats
         ss.preproc_cfg = dict(scale=scale, encode=encode, num_imp=num_imp, cat_imp=cat_imp,
                               test_size=test_size, stratify=stratify, balance=balance,
-                              numeric=num, categorical=cat)
+                              numeric=num, categorical=cat, group_col=group_col)
+        groups = df[group_col].to_numpy() if group_col != "-" else None
         X_train, X_test, y_train, y_test = preprocessing.split_data(
-            df, tgt, feats, test_size, stratify)
+            df, tgt, feats, test_size, stratify, groups=groups)
         ss.split = (X_train, X_test, y_train, y_test)
         ss.feature_engineering = []
         if fe:
@@ -590,7 +614,7 @@ elif page == "Preprocessing":
             if created:
                 feats_all = [c for c in engineered.columns if c != tgt]
                 X_train, X_test, y_train, y_test = preprocessing.split_data(
-                    engineered, tgt, feats_all, test_size, stratify)
+                    engineered, tgt, feats_all, test_size, stratify, groups=groups)
                 ss.split = (X_train, X_test, y_train, y_test)
                 ss.feature_engineering = created
                 cfg = ss.preproc_cfg
@@ -631,18 +655,63 @@ elif page == "Machine Learning":
     if "split" not in ss:
         st.info("Go to the Preprocessing page first: choose the target and apply the split.")
     else:
-        X_train, X_test, y_train, y_test = ss.split
+        st.markdown("### The split: which rows train and which rows test")
+        st.caption("Change the two controls and the counts and class balance below change with them. "
+                   "Every score on this page comes from the split shown here.")
         cfg = ss.preproc_cfg
+        gcol = cfg.get("group_col", "-")
+        c1, c2, c3 = st.columns(3)
+        test_pct = c1.slider("Test share of the rows (%)", 10, 40,
+                             int(round(cfg.get("test_size", 0.2) * 100)), step=5,
+                             help="The rest of the rows train the model.")
+        seed = c2.number_input("Random state", 0, 9999, 42, step=1,
+                               help="The same number always gives the same split, so the scores can be repeated.")
+        c3.metric("Same patient on both sides", "no" if gcol != "-" else "possible")
+        sig = (test_pct, int(seed), gcol, ss.target)
+        if ss.get("split_sig") != sig:
+            groups = df[gcol].to_numpy() if gcol != "-" else None
+            X_train, X_test, y_train, y_test = preprocessing.split_data(
+                df, ss.target, ss.feature_list, test_pct / 100.0, True, int(seed), groups=groups)
+            ss.split = (X_train, X_test, y_train, y_test)
+            ss.split_sig = sig
+            ss.trained = False
+            cfg["test_size"] = test_pct / 100.0
+        X_train, X_test, y_train, y_test = ss.split
+        m1, m2, m3 = st.columns(3)
+        m1.metric("Training rows", f"{len(X_train):,}")
+        m2.metric("Test rows", f"{len(X_test):,}")
+        m3.metric("Random state", int(seed))
+        b1, b2 = st.columns(2)
+        with b1:
+            st.markdown("**Class balance in training**")
+            st.dataframe(preprocessing.class_balance(y_train), hide_index=True, use_container_width=True)
+        with b2:
+            st.markdown("**Class balance in test**")
+            st.dataframe(preprocessing.class_balance(y_test), hide_index=True, use_container_width=True)
+        if gcol != "-":
+            shared = len(set(X_train[gcol]) & set(X_test[gcol]))
+            st.caption(f"Split by {gcol}: {shared} values of {gcol} appear on both sides.")
+        else:
+            st.caption("Rows were split at random, so one patient can land in both parts.")
+
         task = preprocessing.detect_task(y_train)
 
         st.markdown("### Models")
         c1, c2, c3 = st.columns([1.6, 1, 1])
-        default_models = list(modeling.classification_zoo().keys())[:4] if task == "classification" else \
-            list(modeling.regression_zoo().keys())[:3]
-        chosen = c1.multiselect("Individual models", list(modeling.classification_zoo().keys()), default=default_models)
+        default_models = ["Logistic Regression", "Decision Tree", "Naive Bayes", "Random Forest"] \
+            if task == "classification" else list(modeling.regression_zoo().keys())[:3]
+        chosen = c1.multiselect("Individual models", list(modeling.classification_zoo().keys()), default=default_models,
+                                help="SVM and KNN are the slow ones on a 100,000-row file: leave them out for a "
+                                     "quick demo and add them when you have time.")
         cv = c2.slider("Cross-validation folds", 2, 10, 5)
         tune = c3.checkbox("Tune with GridSearchCV (slower)", value=False)
-        use_ens = st.checkbox("Also train ensembles (bagging, boosting, voting, stacking)", value=True)
+        cap = st.slider(
+            "Maximum rows used for training", 2000, 100000, 10000, step=2000,
+            help="Training on all rows of a 100,000-row file makes every model slow. The app trains on a random "
+                 "sample of this size so a demonstration finishes in under a minute; the test set is never sampled.")
+        use_ens = st.checkbox("Also train ensembles (bagging, boosting, voting, stacking)", value=False,
+                              help="Off by default so the page answers in seconds on a 100,000-row file. "
+                                   "Tick it to add the four ensemble families to the comparison.")
 
         if st.button("Train models", type="primary"):
             fac = lambda: preprocessing.build_preprocessor(cfg["numeric"], cfg["categorical"], cfg["scale"],
@@ -651,10 +720,16 @@ elif page == "Machine Learning":
             y_te, _ = preprocessing.encode_target(y_test)
             ss.class_order = list(le.classes_) if le is not None else None
 
-            if cfg.get("balance") == "random oversampling" and task == "classification":
-                X_fit, y_fit = preprocessing.oversample(X_train, y_tr)
+            if len(X_train) > cap:
+                rng = np.random.default_rng(42)
+                keep = rng.choice(len(X_train), size=cap, replace=False)
+                X_fit, y_fit = X_train.iloc[keep], y_tr[keep]
+                st.caption(f"Trained on a random {cap:,} of {len(X_train):,} training rows; the test set "
+                           f"({len(X_test):,} rows) is untouched.")
             else:
                 X_fit, y_fit = X_train, y_tr
+            if cfg.get("balance") == "random oversampling" and task == "classification":
+                X_fit, y_fit = preprocessing.oversample(X_fit, y_fit)
 
             zoo = {k: v for k, v in modeling.classification_zoo().items() if k in chosen}
             with st.spinner("Training individual models..."):
@@ -691,7 +766,7 @@ elif page == "Machine Learning":
                 st.dataframe(ss.ensembles, use_container_width=True, hide_index=True)
 
             all_res = pd.concat([r for r in [ss.results, ss.ensembles] if r is not None], ignore_index=True)
-            metric = "f1" if task == "classification" else "r2"
+            metric = "f1_small" if (task == "classification" and "f1_small" in all_res.columns) else ("f1" if task == "classification" else "r2")
             best_name = all_res.sort_values(["cv_f1_mean" if task == "classification" else "r2", metric],
                                             ascending=False).iloc[0]["model"]
             ss.best = best_name
@@ -841,5 +916,5 @@ elif page == "Export":
                            mime="application/pdf")
 
 st.divider()
-st.caption("Built for the Data Mining final project - Chronic Kidney Disease prediction. "
+st.caption("Built for the Data Mining final project - 30-day hospital readmission prediction. "
            "Every number on screen is computed from the data currently loaded.")

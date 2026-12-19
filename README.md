@@ -1,10 +1,11 @@
-# Chronic Kidney Disease Prediction with Machine Learning
+# 30-Day Hospital Readmission Prediction with Machine Learning
 
-Data Mining final project. An interactive Streamlit application plus a reproducible analysis pipeline that predicts whether a patient has chronic kidney disease (`ckd`) or not (`notckd`) from 24 routine clinical and laboratory measurements.
+Data Mining final project. An interactive Streamlit application plus a reproducible analysis pipeline that predicts whether a patient will be readmitted to hospital **within 30 days** of being discharged, using 101,766 real hospital visits.
 
-- **Dataset:** [UCI Machine Learning Repository, Chronic Kidney Disease](https://archive.ics.uci.edu/dataset/336/chronic+kidney+disease) - 400 patients, 24 clinical attributes, 1 class label. The original file is kept untouched in `data/uci_ckd.csv`.
-- **Result:** the saved model (stacking of logistic regression, random forest and SVM) reaches 0.988 test accuracy and 0.988 weighted F1, with a 5-fold cross-validated F1 of 0.994. The comparison and its caveats are in `docs/Project_Report.pdf`.
-- **Second dataset:** `data/titanic.csv` is used only to prove the general pages work on an unseen schema (`reports/flexibility_test.txt`).
+- **Dataset:** [UCI Machine Learning Repository, Diabetes 130-US hospitals (1999-2008)](https://archive.ics.uci.edu/dataset/296/diabetes+130-us+hospitals+for+years+1999-2008) - 101,766 visits, 50 columns, 71,518 distinct patients. The file is kept in `data/diabetic_data.csv.gz`.
+- **Target:** `readmitted_30d` = 1 when the visit was followed by a readmission in less than 30 days (11.2% of the visits), 0 otherwise. The original three-way label (`NO`, `>30`, `<30`) is collapsed to two classes on purpose: the question a hospital acts on is "does this patient come back soon?", and the `>30` group would otherwise sit between two outcomes that lead to different decisions.
+- **Result:** best F1 on the 30-day class is 0.2585 (gradient boosting, class weights on), with ROC-AUC around 0.65. Random forest 0.2530, voting ensemble 0.2503, logistic regression 0.2404. This dataset is genuinely hard; the report says so instead of quoting the 88% accuracy a "never readmitted" model would score.
+- **Leakage check:** the split is by patient, not by row, so the same patient never appears in training and test. Measured cost of getting this wrong: F1 0.259 with a random split versus 0.2404 with the patient split.
 
 ## Install
 
@@ -22,7 +23,7 @@ Python 3.10 or newer.
 streamlit run app.py
 ```
 
-Then open http://localhost:8501. The CKD data loads by default; use the sidebar to switch to the Titanic demo or upload a CSV/Excel file.
+Then open http://localhost:8501. The diabetes data loads by default; use the sidebar to switch to the small CKD demo, the Titanic demo, or to upload a CSV/Excel file.
 
 | Page | What it does |
 | --- | --- |
@@ -31,57 +32,60 @@ Then open http://localhost:8501. The CKD data loads by default; use the sidebar 
 | Data Cleaning | Per-column imputation strategy, duplicates, type conversion, category normalisation, outliers, cleaning log |
 | EDA | Univariate, bivariate, correlation, target analysis, group-by |
 | Visualization | Eight chart types with filters, PNG download |
-| Preprocessing | Encoding, scaling, imputation, split, feature ranking, transformed matrix preview |
-| Machine Learning | Seven models + six ensembles, cross-validation, GridSearchCV, metrics, confusion matrix, ROC, feature importance, single and batch prediction |
+| Preprocessing | Encoding, scaling, imputation, patient-grouped split, feature ranking, transformed matrix preview |
+| Machine Learning | The train/test split as a control you can change (ratio, random state, row counts, class balance in each part), seven models + six ensembles, cross-validation, metrics on the small class as well as weighted, confusion matrix, ROC, feature importance, single and batch prediction |
 | Export | Cleaned CSV, Excel workbook, cleaning log, figures ZIP, trained model, generated PDF report |
+
+Two speed decisions are visible in the app rather than hidden: training uses a random sample capped at 10,000 rows by a slider (the test rows are never sampled), and the ensembles are behind a checkbox. Measured on the full 101,766-row demo: about 10 seconds for the four default models, about 58 seconds with all ten.
 
 ## Reproduce the analysis
 
 ```bash
-python scripts/run_analysis.py          # tables, figures, metrics.json, trained model
-python scripts/build_report.py          # docs/Project_Report.pdf
-python scripts/flexibility_test.py      # runs the pipeline on the unseen Titanic file
+python scripts/make_diabetes_notebook.py    # regenerates the notebook
+jupyter nbconvert --to notebook --execute --inplace notebooks/diabetes_analysis_simple.ipynb
 ```
 
-`notebooks/ckd_analysis.ipynb` walks through the same steps with the outputs already stored, so it can be read without running anything.
+`notebooks/diabetes_analysis_simple.ipynb` walks through the whole project with the outputs already stored, so it can be read without running anything: 56 cells, one idea per cell, no functions or classes.
 
 ## Project layout
 
 ```
 app.py                     Streamlit application
 src/
-  io_utils.py              loading, whitespace/sentinel handling, type inference, statistics
+  io_utils.py              loading (CSV/Excel/gzip), whitespace/sentinel handling, type inference
   quality.py               automatic data-quality report and score
   cleaning.py              imputation, duplicates, type conversion, outliers, category normalisation
   eda.py                   frequencies, group-bys, correlations, Cramer's V, target association
   viz.py                   every chart (shared by the app, the pipeline and the report)
-  preprocessing.py         pipeline builder, split, encoding, scaling, feature selection, feature engineering, oversampling
-  modeling.py              model zoo, tuning, metrics, ensembles, persistence
+  preprocessing.py         pipeline builder, patient-grouped split, encoding, scaling, feature selection, oversampling
+  modeling.py              model zoo, class weighting, tuning, metrics, ensembles, persistence
   report.py                PDF report builder (ReportLab)
   config.py                paths and palette
 scripts/
-  run_analysis.py          end-to-end pipeline -> reports/, models/
-  build_report.py          documentation PDF
-  flexibility_test.py      test on a new dataset
-  make_notebook.py         regenerates the notebook
-data/                      uci_ckd.csv (original), titanic.csv (flexibility test)
-docs/                      Project_Report.pdf, Defense_Guide_AR.pdf
-reports/                   every table, figure, metrics.json, screenshots
-models/                    best_model.joblib (pipeline + label encoder)
-notebooks/                 ckd_analysis.ipynb (executed)
+  make_diabetes_notebook.py  builds the simple notebook
+  build_report.py            documentation PDF
+  build_slides.py            presentation
+  build_walkthrough_ar.py    Arabic step-by-step walkthrough
+  flexibility_test.py        runs the pipeline on an unseen dataset
+data/                      diabetic_data.csv.gz (main), uci_ckd.csv, titanic.csv
+docs/                      Project_Report.pdf, Defense_Guide_AR.pdf, Walkthrough_AR.pdf
+reports/                   tables, figures, metrics, screenshots
+models/                    readmission_model.joblib (pipeline + label encoder)
+notebooks/                 diabetes_analysis_simple.ipynb (executed)
 presentation/              slides
 ```
 
 ## Method summary
 
-1. **Cleaning.** Placeholder tokens become missing values, stray tabs are trimmed, no row is dropped (242 of 400 patients have at least one missing value), median/mean/mode imputation per column, outliers kept because in this dataset they are the disease.
-2. **EDA.** CKD patients show lower haemoglobin, packed cell volume and specific gravity, higher albumin, blood glucose and blood urea; hypertension and diabetes are the strongest categorical associations.
-3. **Preprocessing.** Everything inside a scikit-learn `Pipeline`, fitted on the training split only. The report quantifies the optimism of the usual "preprocess first" shortcut.
-4. **Models.** Logistic regression, decision tree, random forest, KNN, SVM, naive Bayes, gradient boosting - each cross-validated with 5 stratified folds, with GridSearchCV available.
-5. **Ensembles.** Bagging, extra trees, AdaBoost, gradient boosting, soft voting and stacking, compared against the individual models.
-6. **Interpretation.** Permutation importance on the original clinical variables, not on encoded columns, so the result is explainable to a clinician.
+1. **Cleaning.** The file uses `?` for missing: 192,849 such cells. They become real missing values, then columns that are empty or administrative are dropped (`weight` is missing in 97% of rows, `payer_code` in 40%) and the rest are imputed. Nothing is dropped silently: the notebook prints what went and why.
+2. **EDA.** Readmissions rise with the number of earlier inpatient visits, with discharge to a care facility, and with a longer stay; the drug columns move far less than students usually expect.
+3. **Preprocessing.** Fitted on the training rows only, then applied to the test rows: median for numbers, most frequent for categories, standard scaling, one-hot encoding (131 columns out of the 44 kept).
+4. **Models.** Logistic regression, decision tree, random forest, KNN, SVM, naive Bayes, gradient boosting, then bagging, extra trees, AdaBoost, gradient boosting, voting and stacking.
+5. **The 11% problem.** Only 11 of every 100 visits end in a readmission within 30 days, so a model that always says "no" is 88% right and useless. Every model that accepts class weights gets them (the ones that do not get the same weights as row weights), the trees are depth-capped so they do not memorise, and the table scores F1 on the small class instead of accuracy.
+6. **Interpretation.** Permutation importance on the original columns, not on the encoded ones, so the result can be explained in clinical terms.
 
 ## Notes
 
-- Every number in the report is produced by `scripts/run_analysis.py` (seed 42) and stored in `reports/metrics.json`; the prose reads those values, so text and tables cannot drift apart.
-- The application never hard-codes column names for its general pages; only the demo loader knows that the CKD file has a `class` column.
+- The numbers in the report come from the executed notebook and from `reports/`, with seed 42, so text and tables cannot drift apart.
+- The application never hard-codes column names for its general pages; only the demo loader knows the diabetes file and its target column.
+- Repository: https://github.com/ThomasEmad/ckd-prediction
