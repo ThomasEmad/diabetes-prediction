@@ -77,10 +77,10 @@ presentation/              slides
 
 ## Method summary
 
-1. **Cleaning.** The file uses `?` for missing: 192,849 such cells. They become real missing values, then columns that are empty or administrative are dropped (`weight` is missing in 97% of rows, `payer_code` in 40%) and the rest are imputed. Nothing is dropped silently: the notebook prints what went and why.
+1. **Cleaning.** Count first: 181,168 missing cells (3.5%). Then the hidden ones - the file writes missing as `?` in seven columns, and gender holds `Unknown/Invalid` - which is 192,852 cells, so after converting them the count is 374,020 (7.4%). Only then the decision per column: `weight` is 96.9% empty so it is dropped rather than invented, with the two identifiers and two billing columns; outliers are counted (2,252 cells) and kept. Nothing is dropped silently: the notebook prints what went and why.
 2. **EDA.** Readmissions rise with the number of earlier inpatient visits, with discharge to a care facility, and with a longer stay; the drug columns move far less than students usually expect.
 3. **Preprocessing.** Fitted on the training rows only, then applied to the test rows: median for numbers, most frequent for categories, standard scaling, one-hot encoding (131 columns out of the 44 kept).
-4. **Models.** Logistic regression, decision tree, random forest, KNN, SVM, naive Bayes, gradient boosting, then bagging, extra trees, AdaBoost, gradient boosting, voting and stacking.
+4. **Models.** Six single models (logistic regression, decision tree, random forest, gradient boosting, SVM, naive Bayes) and four ensembles (bagging, extra trees, AdaBoost, soft voting), all on the same split and the same pipeline. KNN was tested and left out: with 11% positives its neighbours almost always vote no.
 5. **The 11% problem.** Only 11 of every 100 visits end in a readmission within 30 days, so a model that always says "no" is 88% right and useless. Every model that accepts class weights gets them (the ones that do not get the same weights as row weights), the trees are depth-capped so they do not memorise, and the table scores F1 on the small class instead of accuracy.
 6. **Interpretation.** Permutation importance on the original columns, not on the encoded ones, so the result can be explained in clinical terms.
 
@@ -88,4 +88,5 @@ presentation/              slides
 
 - The numbers in the report come from the executed notebook and from `reports/`, with seed 42, so text and tables cannot drift apart.
 - The application never hard-codes column names for its general pages; only the demo loader knows the diabetes file and its target column.
-- Repository: https://github.com/ThomasEmad/ckd-prediction
+- Repository: https://github.com/ThomasEmad/hospital-readmission
+- Live demo: https://hospital-readmission-2i3g.onrender.com (free Render instance). It runs on a 25,000-row sample of the diabetes file so the pages answer in seconds on 0.1 CPU, and it says so on screen; the notebook, the report and the slides use all 101,766 rows.
