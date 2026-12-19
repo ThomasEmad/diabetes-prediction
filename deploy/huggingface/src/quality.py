@@ -9,7 +9,7 @@ from typing import Dict, List
 import numpy as np
 import pandas as pd
 
-from .io_utils import column_roles
+from .io_utils import column_roles, is_text_series
 
 
 def missing_summary(df: pd.DataFrame) -> pd.DataFrame:

@@ -10,6 +10,8 @@ import numpy as np
 import pandas as pd
 from scipy import stats
 
+from .io_utils import is_text_series
+
 
 def frequency_table(df: pd.DataFrame, column: str, top: Optional[int] = None,
                     normalise: bool = True) -> pd.DataFrame:
