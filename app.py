@@ -138,9 +138,31 @@ def init_state():
         ss.class_order = None
 
 
+
+def bump_version():
+    """Every change to the working frame raises the version, so the cached tables below are rebuilt once."""
+    ss = st.session_state
+    ss.data_version = int(ss.get("data_version", 0)) + 1
+
+
+def cached_table(name: str, build):
+    """Build an expensive table once per version of the working frame.
+
+    On a small hosted instance recomputing these on every click is what made the page look frozen:
+    the browser gave up before the rerun finished. Caching them makes a click cost the click, not the profile.
+    """
+    ss = st.session_state
+    key = f"_cache_{name}"
+    if ss.get(key + "_v") != ss.get("data_version", 0) or key not in ss:
+        ss[key] = build()
+        ss[key + "_v"] = ss.get("data_version", 0)
+    return ss[key]
+
+
 def reset_data(df, name, log):
     ss = st.session_state
     ss.df = df
+    bump_version()
     ss.raw_df = None
     ss.load_log = log
     ss.source_name = name
@@ -251,7 +273,7 @@ st.markdown(f'<div class="kicker">{ss.source_name} &nbsp;·&nbsp; {working().sha
 # --------------------------------------------------------------------------------------
 if page == "Dashboard":
     df = working()
-    q = quality.quality_report(df)
+    q = cached_table("quality", lambda: quality.quality_report(df))
     ov = io_utils.overview(df)
     kpi_cards([
         (f"{ov['rows']:,}", "Rows"),
@@ -343,7 +365,7 @@ elif page == "Data Explorer":
 elif page == "Data Cleaning":
     df = working()
     st.markdown("Work on a copy: every step is recorded, and you can always reset to the original file.")
-    miss = cleaning.missing_table(df)
+    miss = cached_table("missing", lambda: cleaning.missing_table(df))
     total_missing = int(df.isna().sum().sum())
     c1, c2, c3 = st.columns(3)
     c1.metric("Missing cells", total_missing)
@@ -371,6 +393,7 @@ elif page == "Data Cleaning":
             if st.button(f"Drop {len(mostly)} almost empty column(s)", type="primary"):
                 new = df.drop(columns=list(mostly["column"]))
                 ss.df = new
+                bump_version()
                 ss.cleaning_log.append(
                     "Dropped " + ", ".join(f"{r['column']} ({r['missing_%']:.1f}% empty)"
                                             for _, r in mostly.iterrows()) + ".")
@@ -402,6 +425,7 @@ elif page == "Data Cleaning":
                 plan = {r["column"]: r["strategy"] for _, r in edited.iterrows() if r["missing"] > 0}
                 new, log = cleaning.impute(df, plan, knn_neighbors=k)
                 ss.df = new
+                bump_version()
                 ss.cleaning_log += log
                 st.success(f"Applied {len(log)} operation(s). Missing cells now: {int(new.isna().sum().sum())}")
                 st.rerun()
@@ -413,7 +437,7 @@ elif page == "Data Cleaning":
             st.caption("**What happened when the file was opened:**")
             for line in ss.load_log:
                 st.caption(f"· {line}")
-        junk = io_utils.marker_table(df)
+        junk = cached_table("markers", lambda: io_utils.marker_table(df))
         if junk.empty:
             st.success("No placeholder markers are left in the text columns.")
         else:
@@ -424,6 +448,7 @@ elif page == "Data Cleaning":
             if st.button("Turn these markers into missing values", type="primary"):
                 new_df, log = io_utils.map_sentinels(df)
                 ss.df = new_df
+                bump_version()
                 ss.cleaning_log += log
                 st.rerun()
 
@@ -442,12 +467,14 @@ elif page == "Data Cleaning":
             if st.button("Remove duplicate rows"):
                 new, log = cleaning.drop_duplicates(df)
                 ss.df = new
+                bump_version()
                 ss.cleaning_log += log
                 st.rerun()
             st.markdown("**Constant columns**")
             if st.button("Drop constant columns"):
                 new, log = cleaning.drop_constant(df)
                 ss.df = new
+                bump_version()
                 ss.cleaning_log += log
                 st.rerun()
 
@@ -462,6 +489,7 @@ elif page == "Data Cleaning":
             if st.button("Convert selected columns") and cols:
                 new, log = cleaning.coerce_numeric(df, cols)
                 ss.df = new
+                bump_version()
                 ss.cleaning_log += log
                 st.rerun()
         with t2:
@@ -471,11 +499,12 @@ elif page == "Data Cleaning":
             if st.button("Normalise selected columns") and catcols:
                 new, log = cleaning.normalise_categories(df, catcols)
                 ss.df = new
+                bump_version()
                 ss.cleaning_log += log
                 st.rerun()
 
     with tabs[4]:
-        outl = quality.outlier_counts(df)
+        outl = cached_table("outliers", lambda: quality.outlier_counts(df))
         if outl.empty:
             st.info("No numeric columns to inspect.")
         else:
@@ -491,6 +520,7 @@ elif page == "Data Cleaning":
                 else:
                     new, log = cleaning.remove_outliers(df, cols, factor, method)
                 ss.df = new
+                bump_version()
                 ss.cleaning_log += log
                 st.rerun()
     with tabs[5]:
