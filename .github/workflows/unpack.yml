@@ -12,16 +12,20 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Unpack the project archive once
+      - name: Replace the repository contents with the archive
         run: |
-          if [ -f ckd-src.zip ]; then
-            unzip -o ckd-src.zip -d .
-            rm -f ckd-src.zip
-            git config user.name "project-bot"
-            git config user.email "project-bot@users.noreply.github.com"
-            git add -A
-            git commit -m "Add project files from archive"
-            git push
-          else
-            echo "archive already unpacked"
-          fi
+          if [ ! -f ckd-src.zip ]; then echo "no archive"; exit 0; fi
+          rm -rf /tmp/new && mkdir -p /tmp/new
+          unzip -q -o ckd-src.zip -d /tmp/new
+          cd /tmp/new && find . -type f | sed 's|^\./||' | sort > /tmp/keep.txt
+          cd "$GITHUB_WORKSPACE"
+          git ls-files | sort > /tmp/tracked.txt
+          comm -23 /tmp/tracked.txt /tmp/keep.txt | grep -v '^\.github/' | grep -v '^ckd-src.zip$' > /tmp/drop.txt || true
+          if [ -s /tmp/drop.txt ]; then xargs -r git rm -f --quiet < /tmp/drop.txt; fi
+          rsync -a /tmp/new/ "$GITHUB_WORKSPACE"/
+          rm -f ckd-src.zip
+          git config user.name "project-bot"
+          git config user.email "project-bot@users.noreply.github.com"
+          git add -A
+          git commit -m "Replace repository contents with the 30-day readmission project" || echo "nothing to commit"
+          git push
