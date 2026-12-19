@@ -1,0 +1,11 @@
+feature,type,test,statistic,p_value
+htn,categorical,chi-square,0.59,1.2500814473128787e-31
+dm,categorical,chi-square,0.559,1.7082083994569608e-28
+appet,categorical,chi-square,0.393,1.0028045769048357e-14
+pc,categorical,chi-square,0.375,1.6877864730866308e-13
+pe,categorical,chi-square,0.375,1.6877864730866308e-13
+ane,categorical,chi-square,0.325,1.9747291794838495e-10
+rbc,categorical,chi-square,0.283,3.9632369208759623e-08
+pcc,categorical,chi-square,0.265,2.779587257224494e-07
+cad,categorical,chi-square,0.236,5.716852372774115e-06
+ba,categorical,chi-square,0.187,0.0004465875336337068

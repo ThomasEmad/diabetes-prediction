@@ -1,0 +1,11 @@
+feature_1,feature_2,correlation
+hemo,pcv,0.855
+pcv,rbcc,0.704
+hemo,rbcc,0.682
+su,bgr,0.627
+sc,sod,-0.624
+bu,sc,0.582
+al,hemo,-0.55
+bu,hemo,-0.542
+sg,hemo,0.532
+sg,pcv,0.528
