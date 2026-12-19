@@ -50,6 +50,30 @@ div.stButton > button:hover { border-color: var(--teal); color: var(--ink); }
 </style>
 """, unsafe_allow_html=True)
 
+def default_target(df):
+    """Guess the target column of an unknown dataset.
+
+    Order: a binary 0/1 numeric column, then the last column if it is a small
+    text category, then the first such text column, then the last column. It is
+    only a default; the Preprocessing page lets the user pick any column.
+    """
+    try:
+        for c in df.select_dtypes(include="number").columns:
+            vals = set(df[c].dropna().unique().tolist())
+            if len(vals) == 2 and vals <= {0, 1}:
+                return c
+        small = lambda c: df[c].dtype == object and 2 <= df[c].nunique(dropna=True) <= 10
+        last = list(df.columns)[-1]
+        if small(last):
+            return last
+        for c in df.columns:
+            if small(c):
+                return c
+    except Exception:
+        pass
+    return list(df.columns)[-1]
+
+
 def model_file():
     """The shipped model if present, else one saved during this session."""
     for candidate in (SHIPPED_MODEL, MODEL_DIR / "best_model.joblib"):
@@ -107,7 +131,7 @@ def reset_data(df, name, log):
     ss.ensembles = None
     ss.best = None
     ss.models = {}
-    ss.target = "class" if "class" in df.columns else ("survived" if "survived" in df.columns else None)
+    ss.target = "class" if "class" in df.columns else ("survived" if "survived" in df.columns else default_target(df))
 
 
 def working() -> pd.DataFrame:
@@ -517,8 +541,8 @@ elif page == "Preprocessing":
     df = working()
     st.markdown("### Target and features")
     c1, c2, c3 = st.columns([1.2, 1, 1])
-    tgt = c1.selectbox("Target column", list(df.columns),
-                       index=list(df.columns).index(ss.target) if ss.target in df.columns else len(df.columns) - 1)
+    guess = ss.target if ss.target in df.columns else default_target(df)
+    tgt = c1.selectbox("Target column", list(df.columns), index=list(df.columns).index(guess))
     ss.target = tgt
     all_feats = [c for c in df.columns if c != tgt]
     feats = c2.multiselect("Features", all_feats, default=all_feats)
