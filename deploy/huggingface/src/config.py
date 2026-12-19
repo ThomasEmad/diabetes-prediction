@@ -44,7 +44,10 @@ SHIPPED_MODEL = PROJECT_ROOT / "models" / "readmission_model.joblib"
 # DEMO_SAMPLE_ROWS to run on a stated sample instead. Empty means no sampling: the local app, the notebook,
 # the report and the slides all use the full file.
 import os
-DEMO_SAMPLE_ROWS = int(os.environ.get("DEMO_SAMPLE_ROWS", "0") or 0)
+# Render sets RENDER=true on its own instances, so the hosted demo samples by default without any dashboard
+# configuration; DEMO_SAMPLE_ROWS overrides it either way (0 turns sampling off).
+_DEFAULT_SAMPLE = 25000 if os.environ.get("RENDER") else 0
+DEMO_SAMPLE_ROWS = int(os.environ.get("DEMO_SAMPLE_ROWS") or _DEFAULT_SAMPLE)
 
 # Palette (Ink / Sand / Teal), used by every chart so the whole project reads as one piece.
 PALETTE = {
