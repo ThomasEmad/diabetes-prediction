@@ -81,7 +81,7 @@ def issue_list(df: pd.DataFrame) -> List[Dict[str, str]]:
                        "detail": f"{len(const)} column(s) hold a single value and carry no signal: {', '.join(const[:5])}."})
 
     mixed = [c for c in roles["text"] + roles["categorical"]
-             if df[c].dtype == object and df[c].dropna().astype(str).str.contains(r"^\s|\s$").any()]
+             if is_text_series(df[c]) and df[c].dropna().astype(str).str.contains(r"^\s|\s$").any()]
     if mixed:
         issues.append({"severity": "low", "issue": "Inconsistent text formatting",
                        "detail": f"{len(mixed)} text column(s) still carry leading/trailing spaces."})

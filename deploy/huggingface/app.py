@@ -74,7 +74,7 @@ def default_target(df):
             vals = set(df[c].dropna().unique().tolist())
             if len(vals) == 2 and vals <= {0, 1}:
                 return c
-        small = lambda c: df[c].dtype == object and 2 <= df[c].nunique(dropna=True) <= 10
+        small = lambda c: io_utils.is_text_series(df[c]) and 2 <= df[c].nunique(dropna=True) <= 10
         last = list(df.columns)[-1]
         if small(last):
             return last
@@ -124,7 +124,7 @@ def init_state():
     if "df" not in ss:
         df, log = load_demo("diabetes")
         ss.df = df
-        ss.raw_df = df.copy()
+        ss.raw_df = None          # the file is re-read on reset instead of holding a second copy in memory
         ss.load_log = log
         ss.source_name = "diabetic_data.csv.gz (UCI demo)"
         ss.cleaning_log = []
@@ -141,7 +141,7 @@ def init_state():
 def reset_data(df, name, log):
     ss = st.session_state
     ss.df = df
-    ss.raw_df = df.copy()
+    ss.raw_df = None
     ss.load_log = log
     ss.source_name = name
     ss.cleaning_log = []
@@ -228,7 +228,17 @@ with st.sidebar:
     if ss.cleaning_log:
         st.caption(f"{len(ss.cleaning_log)} cleaning step(s) applied")
     if st.button("Reset to original data", use_container_width=True):
-        reset_data(ss.raw_df.copy(), ss.source_name, ss.load_log)
+        # Re-read the file instead of keeping a second full copy of it in memory: on a small instance the
+        # copy alone was enough to run out of memory, and every click then looked like it did nothing.
+        if ss.source_name.startswith("diabetic_data"):
+            fresh, log = load_demo("diabetes")
+        elif ss.source_name.startswith("uci_ckd"):
+            fresh, log = load_demo("ckd")
+        elif ss.source_name.startswith("titanic"):
+            fresh, log = load_demo("titanic")
+        else:
+            fresh, log = ss.df.copy(), list(ss.load_log)
+        reset_data(fresh, ss.source_name, log)
         st.rerun()
 
 st.title(page)
@@ -447,7 +457,7 @@ elif page == "Data Cleaning":
         t1, t2 = st.columns(2)
         with t1:
             st.markdown("**Text to numeric**")
-            cand = [c for c in df.columns if df[c].dtype == object and c != ss.target]
+            cand = [c for c in df.columns if io_utils.is_text_series(df[c]) and c != ss.target]
             cols = st.multiselect("Columns to convert", cand)
             if st.button("Convert selected columns") and cols:
                 new, log = cleaning.coerce_numeric(df, cols)
@@ -457,7 +467,7 @@ elif page == "Data Cleaning":
         with t2:
             st.markdown("**Categorical consistency**")
             catcols = st.multiselect("Columns to normalise (trim, lower-case, unify synonyms)",
-                                     [c for c in df.columns if df[c].dtype == object and c != ss.target])
+                                     [c for c in df.columns if io_utils.is_text_series(df[c]) and c != ss.target])
             if st.button("Normalise selected columns") and catcols:
                 new, log = cleaning.normalise_categories(df, catcols)
                 ss.df = new

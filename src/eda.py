@@ -73,7 +73,7 @@ def cramers_v(x: pd.Series, y: pd.Series) -> float:
 def categorical_associations(df: pd.DataFrame, max_cols: int = 12) -> pd.DataFrame:
     """Cramer's V for every categorical pair, strongest first."""
     cats = [c for c in df.columns
-            if df[c].dtype == object or df[c].nunique(dropna=True) <= 6][:max_cols]
+            if is_text_series(df[c]) or df[c].nunique(dropna=True) <= 6][:max_cols]
     rows = []
     for a, b in combinations(cats, 2):
         v = cramers_v(df[a], df[b])

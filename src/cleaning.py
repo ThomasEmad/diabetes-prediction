@@ -8,6 +8,8 @@ from __future__ import annotations
 from typing import Dict, Iterable, List, Optional, Sequence, Tuple
 
 import numpy as np
+
+from .io_utils import is_text_series
 import pandas as pd
 
 
@@ -160,7 +162,7 @@ def normalise_categories(df: pd.DataFrame, columns: Sequence[str]) -> Tuple[pd.D
         "present ": "present", "pos": "positive", "neg": "negative",
     }
     for c in columns:
-        if c not in out.columns or out[c].dtype != object:
+        if c not in out.columns or not is_text_series(out[c]):
             continue
         before = out[c].astype("string")
         after = before.str.strip().str.lower().replace(synonyms)
