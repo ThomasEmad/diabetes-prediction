@@ -15,6 +15,10 @@ ROOT = Path(__file__).resolve().parents[1]
 m = json.loads((ROOT / "reports/diabetes_metrics.json").read_text())
 models = pd.DataFrame(m["models"])
 ens = pd.DataFrame(m["ensembles"])
+# One count, used everywhere: a model that averages others is an ensemble, so it is counted there only.
+ENSEMBLE_NAMES = set(ens["model"])
+singles = models[~models["model"].isin(ENSEMBLE_NAMES)].reset_index(drop=True)
+N_SINGLES, N_ENSEMBLES = len(singles), len(ens)
 best = m["best"]
 imp = pd.DataFrame(m["importance"])
 ds = m["dataset"]
@@ -118,7 +122,7 @@ def kpi(s, items, t=Inches(5.6)):
 s = add_slide(SAND)
 text(s, "DATA MINING FINAL PROJECT", Inches(0.9), Inches(1.5), Inches(11), Inches(0.4), 14, TEAL, True)
 text(s, "Predicting 30-Day Hospital\nReadmission with Machine Learning", Inches(0.9), Inches(2.0), Inches(11.6), Inches(1.9), 42, INK, True, spacing=1.05)
-text(s, "101,766 hospital visits · 50 columns · 7 models · 6 ensembles · one interactive app",
+text(s, f"101,766 hospital visits · 50 columns · {N_SINGLES} single models + {N_ENSEMBLES} ensembles · one interactive app",
      Inches(0.9), Inches(4.3), Inches(11.5), Inches(0.5), 18, INK2)
 text(s, "Thomas Emad  ·  Assiut University  ·  December 2026", Inches(0.9), Inches(6.3), Inches(11), Inches(0.4), 14, INK2)
 
@@ -138,23 +142,23 @@ s = add_slide()
 title_block(s, "The dataset", "Real, big and genuinely messy")
 kpi(s, [(f"{ds['rows']:,}", "hospital visits"), (f"{ds['cols']}", "columns"),
         (f"{ds['patients']:,}", "distinct patients"), (f"{ds['target_rate']}%", "readmitted < 30 days"),
-        ("192,849", "missing cells ('?')")], Inches(2.35))
+        (f"{m['quality_before'].get('missing_after_markers', 374020):,}", "missing cells after '?'")], Inches(2.35))
 bullets(s, [
     "Source: UCI Machine Learning Repository, dataset 296 (Strack et al., 2014): 130 US hospitals, 1999-2008. The original file is kept untouched in data/.",
     "One patient appears up to 40 times: rows are visits, not people. That single fact decides how the train/test split has to be made.",
-    "Five columns are administrative or mostly empty (weight 97% missing, max_glu_serum 95%, A1Cresult 83%, medical_specialty 49%, payer_code 40%).",
+    "Five columns are administrative or mostly empty (weight 96.9% missing, max_glu_serum 95%, A1Cresult 83%, medical_specialty 49%, payer_code 40%).",
 ], Inches(0.9), Inches(4.0), Inches(11.5), Inches(2.6), 17, 10)
 
 # 4 ---------------------------------------------------------------------------
 s = add_slide()
-title_block(s, "Data cleaning", "Drop with a reason, impute the rest")
+title_block(s, "Data cleaning", "Count it, convert it, then decide")
 bullets(s, [
-    "\"?\" becomes a real missing value (192,849 cells). Left as text it would become a category and teach the model nonsense.",
-    "Two identifiers dropped (encounter_id, patient_nbr - the second is kept aside for the split), three columns dropped for emptiness, two for being billing and staffing rather than patient.",
-    "The three diagnosis columns hold hundreds of ICD-9 codes: the ten most common in each are kept, everything else becomes \"other\".",
-    "Age arrives as a band (\"[70-80)\"); the lower bound is taken so it can be used as a number.",
-    "Median for numbers, most frequent for text, both learned on the training rows only. All 101,766 visits stay.",
-], Inches(0.9), Inches(2.3), Inches(11.5), Inches(4.4), 18, 12)
+    "Count first: 181,168 missing cells, 3.5% of the file, worst column first.",
+    "Then the hidden ones: \"?\" in seven columns and \"Unknown/Invalid\" in gender are 192,852 cells. Converted, the count jumps to 374,020 (7.4%) - the number changes in front of you, in the notebook and on the app's cleaning page.",
+    "Duplicates: no two rows are identical, but 101,766 visits come from 71,518 patients, one of them 40 times. That is not a duplicate row, it is a repeated patient, and it decides the split.",
+    "Inconsistencies: age arrives as a band (\"[70-80)\") and the three diagnosis columns hold ICD-9 codes as text.",
+    "Only then the decision: weight is 96.9% empty, so it is dropped rather than invented, with the two identifiers and two billing columns. Outliers are counted (2,252 cells) and kept - a very long stay is real.",
+], Inches(0.9), Inches(2.3), Inches(11.5), Inches(4.4), 17, 11)
 text(s, f"Quality score {m['quality_before']['overall']}% -> {m['quality_after']['overall']}% · completeness {m['quality_before']['completeness']}% -> {m['quality_after']['completeness']}%",
      Inches(0.9), Inches(6.6), Inches(11.5), Inches(0.4), 15, TEAL, True)
 
@@ -202,21 +206,22 @@ text(s, f"Best F1 on the small class is {best['f1_<30']:.3f}. That is the honest
 
 # 8 ---------------------------------------------------------------------------
 s = add_slide()
-title_block(s, "Individual models", "Eight classifiers, one identical pipeline")
-md = models[["model", "accuracy", "precision_<30", "recall_<30", "f1_<30", "f1_weighted"]].rename(columns={
+title_block(s, "Individual models", f"{N_SINGLES} single models, one identical pipeline")
+md = singles[["model", "accuracy", "precision_<30", "recall_<30", "f1_<30", "f1_weighted"]].rename(columns={
     "precision_<30": "precision (<30)", "recall_<30": "recall (<30)", "f1_<30": "F1 (<30)", "f1_weighted": "F1 (weighted)"})
 table(s, md, Inches(0.9), Inches(2.35), Inches(11.5), [3.4, 1.2, 1.4, 1.2, 1.1, 1.3], size=13, header_size=12)
-text(s, "Accuracy is not the score to read here: 88% of the visits are \"no\". KNN is out of the table - with 11% positives its neighbours almost always vote no.",
+text(s, "Accuracy is not the score to read here: 88% of the visits are \"no\". Soft voting and AdaBoost are ensembles and sit on the next slide. KNN is out of the table - with 11% positives its neighbours almost always vote no.",
      Inches(0.9), Inches(6.1), Inches(11.5), Inches(0.8), 15, INK2)
 
 # 9 ---------------------------------------------------------------------------
 s = add_slide()
-title_block(s, "Ensembles", "Bagging, boosting and soft voting")
+title_block(s, "Ensembles", f"{N_ENSEMBLES} ensembles on the same split")
 ed = ens[["model", "accuracy", "precision_<30", "recall_<30", "f1_<30", "f1_weighted"]].rename(columns={
     "precision_<30": "precision (<30)", "recall_<30": "recall (<30)", "f1_<30": "F1 (<30)", "f1_weighted": "F1 (weighted)"})
 table(s, ed, Inches(0.9), Inches(2.35), Inches(11.5), [3.4, 1.2, 1.4, 1.2, 1.1, 1.3], size=13, header_size=12)
-text(s, f"The best ensemble reaches F1 {ens.iloc[0]['f1_<30']:.3f} against {models.iloc[0]['f1_<30']:.3f} for the best single model - "
-        f"a difference inside the fold-to-fold spread. When the signal is weak, averaging models averages the same weak signal.",
+text(s, f"The best ensemble reaches F1 {ens.iloc[0]['f1_<30']:.4f} ({ens.iloc[0]['model']}) against {singles.iloc[0]['f1_<30']:.4f} for the best single model "
+        f"({singles.iloc[0]['model']}): a gap of {abs(ens.iloc[0]['f1_<30'] - singles.iloc[0]['f1_<30']):.4f}, far inside the fold-to-fold spread. When the signal is weak, "
+        f"averaging models averages the same weak signal. Soft voting and AdaBoost are counted here, as ensembles, not among the single models.",
      Inches(0.9), Inches(5.6), Inches(11.5), Inches(1.0), 16, INK2)
 
 # 10 --------------------------------------------------------------------------
