@@ -50,15 +50,20 @@ def histogram(df: pd.DataFrame, col: str, bins: int = 30, hue: Optional[str] = N
 def boxplot(df: pd.DataFrame, col: str, by: Optional[str] = None):
     fig, ax = _fig(7.0, 3.8)
     if by and by in df.columns:
-        groups = [g[col].dropna().to_numpy() for _, g in df.groupby(by, dropna=True)]
-        labels = [str(k) for k, _ in df.groupby(by, dropna=True)]
-        bp = ax.boxplot(groups, labels=labels, patch_artist=True, widths=0.55)
+        grouped = list(df.groupby(by, dropna=True))
+        groups = [g[col].dropna().to_numpy() for _, g in grouped]
+        labels = [str(k) for k, _ in grouped]
+        bp = ax.boxplot(groups, patch_artist=True, widths=0.55)
+        ax.set_xticks(range(1, len(labels) + 1))
+        ax.set_xticklabels(labels)
         for patch, color in zip(bp["boxes"], CHART_COLORS):
             patch.set_facecolor(color)
             patch.set_alpha(0.75)
         _style(ax, f"{col} by {by}", by, col)
     else:
-        bp = ax.boxplot([df[col].dropna().to_numpy()], labels=[col], patch_artist=True, widths=0.35)
+        bp = ax.boxplot([df[col].dropna().to_numpy()], patch_artist=True, widths=0.35)
+        ax.set_xticks([1])
+        ax.set_xticklabels([col])
         for patch in bp["boxes"]:
             patch.set_facecolor(PALETTE["teal"])
             patch.set_alpha(0.75)
