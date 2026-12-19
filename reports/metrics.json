@@ -274,8 +274,9 @@
     }
   ],
   "leakage": {
-    "leaked": 0.9851,
-    "clean": 0.9813
+    "leaked": 0.9907,
+    "clean": 0.9813,
+    "note": "same training rows, only the fitting data differs"
   },
   "models": [
     {

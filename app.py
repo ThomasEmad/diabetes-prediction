@@ -45,10 +45,22 @@ div[data-testid="stMetricValue"] { color: var(--ink) !important; font-size: 1.5r
 .card { background:#ffffff; border:1px solid var(--hair); border-radius:16px; padding:18px 20px; margin-bottom:14px; }
 .kicker { color: var(--ink2); font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.08em; }
 .note { background:#ffffff; border-left:3px solid var(--teal); padding:10px 14px; border-radius:6px; color:var(--ink2); font-size:0.9rem; }
+.kpi-grid { display:flex; flex-wrap:wrap; gap:10px; margin:6px 0 16px; }
+.kpi { flex:1 1 150px; min-width:140px; background:#fff; border:1px solid var(--hair); border-radius:14px; padding:12px 14px; }
+.kpi-v { font-size:1.4rem; font-weight:600; color:var(--ink); line-height:1.2; }
+.kpi-l { font-size:.75rem; color:var(--ink2); margin-top:3px; }
 div.stButton > button { border-radius: 10px; border: 1px solid var(--hair); }
 div.stButton > button:hover { border-color: var(--teal); color: var(--ink); }
 </style>
 """, unsafe_allow_html=True)
+
+def kpi_cards(items):
+    """A responsive KPI row: five across on a laptop, two across on a phone."""
+    cards = "".join(
+        f"<div class='kpi'><div class='kpi-v'>{v}</div><div class='kpi-l'>{l}</div></div>" for v, l in items
+    )
+    st.markdown(f"<div class='kpi-grid'>{cards}</div>", unsafe_allow_html=True)
+
 
 def default_target(df):
     """Guess the target column of an unknown dataset.
@@ -218,12 +230,13 @@ if page == "Dashboard":
     df = working()
     q = quality.quality_report(df)
     ov = io_utils.overview(df)
-    c1, c2, c3, c4, c5 = st.columns(5)
-    c1.metric("Rows", f"{ov['rows']:,}")
-    c2.metric("Columns", ov["cols"])
-    c3.metric("Missing cells", f"{ov['missing_pct']}%")
-    c4.metric("Duplicate rows", ov["duplicate_rows"])
-    c5.metric("Quality score", f"{q['scores']['overall']}%")
+    kpi_cards([
+        (f"{ov['rows']:,}", "Rows"),
+        (ov["cols"], "Columns"),
+        (f"{ov['missing_pct']}%", "Missing cells"),
+        (ov["duplicate_rows"], "Duplicate rows"),
+        (f"{q['scores']['overall']}%", "Quality score"),
+    ])
 
     left, right = st.columns([1.15, 1])
     with left:

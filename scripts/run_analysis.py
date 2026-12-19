@@ -156,6 +156,10 @@ def main(tune: bool = False, quick: bool = False) -> dict:
     metrics["experiment"] = experiment.to_dict(orient="records")
 
     # ---------- 7. leakage comparison ----------
+    # Both runs cross-validate the SAME training rows, so the only difference is
+    # whether the imputer, encoder and scaler were fitted on all rows or on the
+    # training rows only. (An earlier version compared different samples, which
+    # is not a fair test; the notebook shows the same corrected comparison.)
     from sklearn.impute import SimpleImputer
     from sklearn.linear_model import LogisticRegression as LR
     from sklearn.preprocessing import OneHotEncoder, StandardScaler
@@ -163,23 +167,26 @@ def main(tune: bool = False, quick: bool = False) -> dict:
     from sklearn.pipeline import Pipeline
     from sklearn.model_selection import cross_val_score, StratifiedKFold
 
-    # leaked: fit preprocessing on everything, then cross-validate the model
     full_X = df_clean[features]
     leaked_prep = ColumnTransformer([
         ("num", Pipeline([("i", SimpleImputer(strategy="median")), ("s", StandardScaler())]), numeric_cols),
         ("cat", Pipeline([("i", SimpleImputer(strategy="most_frequent")),
                           ("e", OneHotEncoder(handle_unknown="ignore", sparse_output=False))]), categorical_cols),
     ])
-    leaked_X = leaked_prep.fit_transform(full_X)
-    leaked_scores = cross_val_score(LR(max_iter=2000, class_weight="balanced"),
-                                    leaked_X, label_encoder.transform(df_clean["class"].astype(str)) if label_encoder else df_clean["class"],
+    leaked_all = pd.DataFrame(leaked_prep.fit_transform(full_X), index=full_X.index,
+                              columns=leaked_prep.get_feature_names_out())
+    leaked_X = leaked_all.loc[X_train.index]
+    y_all_enc = label_encoder.transform(df_clean["class"].astype(str)) if label_encoder else df_clean["class"].to_numpy()
+    y_train_for_leak = pd.Series(y_all_enc, index=df_clean.index).loc[X_train.index]
+    leaked_scores = cross_val_score(LR(max_iter=2000, class_weight="balanced"), leaked_X, y_train_for_leak,
                                     cv=StratifiedKFold(5, shuffle=True, random_state=42), scoring="f1_weighted")
     clean_pipe = modeling.make_pipeline(
         preprocessing.build_preprocessor(numeric_cols, categorical_cols, "standard", "onehot", "median", "most_frequent"),
         LR(max_iter=2000, class_weight="balanced"))
     clean_scores = cross_val_score(clean_pipe, X_train, y_train_enc,
                                    cv=StratifiedKFold(5, shuffle=True, random_state=42), scoring="f1_weighted")
-    metrics["leakage"] = {"leaked": round(float(leaked_scores.mean()), 4), "clean": round(float(clean_scores.mean()), 4)}
+    metrics["leakage"] = {"leaked": round(float(leaked_scores.mean()), 4), "clean": round(float(clean_scores.mean()), 4),
+                          "note": "same training rows, only the fitting data differs"}
     print("leakage", metrics["leakage"])
 
     # ---------- 8. feature scores ----------
