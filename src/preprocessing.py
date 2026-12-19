@@ -14,6 +14,8 @@ from sklearn.model_selection import train_test_split
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import MinMaxScaler, OneHotEncoder, OrdinalEncoder, RobustScaler, StandardScaler, LabelEncoder
 
+from .io_utils import map_sentinels
+
 
 def detect_task(y: pd.Series) -> str:
     """Classification or regression, decided from the target itself."""
@@ -63,6 +65,7 @@ def split_data(df: pd.DataFrame, target: str, features: Sequence[str], test_size
     """Train/test split. With ``groups`` (e.g. a patient id) the same group never
     appears on both sides, which matters when one patient has many rows."""
     features = [c for c in dict.fromkeys(features) if c != target]  # unique, target excluded
+    df, _ = map_sentinels(df)  # a visitor may never press the convert button; "?" must not become a category
     X = df[features]
     y = df[target]
     if groups is not None:

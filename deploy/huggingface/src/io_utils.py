@@ -18,7 +18,7 @@ import pandas as pd
 # after stripping whitespace, so "\tNaN" and " ? " are caught too.
 SENTINELS = {
     "", "nan", "na", "n/a", "n.a.", "null", "none", "nil", "?", "??", "-", "--",
-    "missing", "#n/a", "#value!", "not available", "unknown",
+    "missing", "#n/a", "#value!", "not available", "unknown", "unknown/invalid", "invalid",
 }
 
 _ENCODINGS = ("utf-8-sig", "utf-8", "cp1256", "latin-1")
@@ -122,27 +122,34 @@ def standardise_frame(df: pd.DataFrame) -> Tuple[pd.DataFrame, List[str]]:
         df = df.dropna(how="all").reset_index(drop=True)
         log.append(f"Dropped {empty_rows} empty row(s).")
 
-    # 3. Strip whitespace inside text cells, then map sentinel tokens to NaN.
+    # 3. Strip whitespace inside text cells. Placeholder markers such as "?" are counted here but LEFT IN PLACE,
+    #    so the Data Cleaning page can show them, count them, and convert them in front of the reader.
     text_cols = [c for c in df.columns if df[c].dtype == object]
-    sentinel_hits = 0
+    marker_cells = 0
+    marker_cols: List[Tuple[str, int]] = []
     trimmed = 0
     for c in text_cols:
         original = df[c].astype("string")
         s = original.str.replace(r"^\s+|\s+$", "", regex=True)
         trimmed += int((s.fillna("~") != original.fillna("~")).sum())
-        mask = s.str.lower().isin(SENTINELS) & s.notna()
-        sentinel_hits += int(mask.sum())
-        s = s.mask(mask)
+        hits = int((s.str.lower().isin(SENTINELS) & s.notna()).sum())
+        if hits:
+            marker_cells += hits
+            marker_cols.append((c, hits))
         df[c] = s.astype(object).where(s.notna(), np.nan)
     if trimmed:
         log.append(f"Trimmed stray whitespace/tabs inside {trimmed} text cell(s).")
-    if sentinel_hits:
-        log.append(f"Converted {sentinel_hits} placeholder value(s) (NaN, ?, N/A, empty...) to true missing values.")
+    if marker_cells:
+        worst = ", ".join(f"{c} ({n:,})" for c, n in sorted(marker_cols, key=lambda x: -x[1])[:5])
+        log.append(f"Found {marker_cells:,} placeholder cells in {len(marker_cols)} column(s): {worst}. "
+                   f"They are kept as they are, not converted yet - convert them on the Data Cleaning page.")
 
     # 4. Text columns that are really numbers become numeric ('1.02', ' 85 ', '1,200').
+    #    A column that still holds a marker is skipped: converting it now would swallow the marker.
+    marked = {c for c, _ in marker_cols}
     converted = []
     for c in df.columns:
-        if df[c].dtype != object:
+        if df[c].dtype != object or c in marked:
             continue
         s = df[c].astype("string")
         probe = s.dropna()
@@ -158,6 +165,47 @@ def standardise_frame(df: pd.DataFrame) -> Tuple[pd.DataFrame, List[str]]:
         log.append(f"Converted {len(converted)} text column(s) to numeric: {', '.join(converted[:6])}.")
 
     return df.reset_index(drop=True), log
+
+
+def marker_table(df: pd.DataFrame) -> pd.DataFrame:
+    """Count the placeholder markers still sitting in each text column, worst first."""
+    rows = []
+    for c in df.columns:
+        if df[c].dtype != object:
+            continue
+        values = df[c].astype(str).str.strip().str.lower()
+        hits = values[values.isin(SENTINELS) & df[c].notna()]
+        if len(hits):
+            counts = hits.value_counts()
+            rows.append({"column": c, "cells": int(len(hits)),
+                         "markers": ", ".join(f"{k} ({v:,})" for k, v in counts.items()),
+                         "share_%": round(len(hits) / len(df) * 100, 1)})
+    if not rows:
+        return pd.DataFrame(columns=["column", "cells", "markers", "share_%"])
+    return pd.DataFrame(rows).sort_values("cells", ascending=False).reset_index(drop=True)
+
+
+def map_sentinels(df: pd.DataFrame) -> Tuple[pd.DataFrame, List[str]]:
+    """Turn the placeholder markers (?, Unknown, N/A, empty) into real missing values.
+
+    The loader leaves them in place on purpose; this is the step that converts them, and it reports how many.
+    """
+    out = df.copy()
+    before = int(out.isna().sum().sum())
+    total = 0
+    for c in out.columns:
+        if out[c].dtype != object:
+            continue
+        s = out[c].astype("string").str.strip()
+        mask = s.str.lower().isin(SENTINELS) & s.notna()
+        hits = int(mask.sum())
+        if hits:
+            total += hits
+            out[c] = s.mask(mask).astype(object).where(~mask, np.nan)
+    after = int(out.isna().sum().sum())
+    log = [f"Converted {total:,} placeholder cells into missing values "
+           f"(missing cells {before:,} -> {after:,})."] if total else []
+    return out.reset_index(drop=True), log
 
 
 def column_roles(df: pd.DataFrame, max_categories: int = 20) -> Dict[str, List[str]]:

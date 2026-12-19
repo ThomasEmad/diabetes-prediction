@@ -348,6 +348,27 @@ elif page == "Data Cleaning":
     with tabs[0]:
         if miss["missing"].sum() == 0:
             st.success("No missing values in the working data.")
+        st.markdown("**Columns that are almost empty.** A column that is 96.9% empty cannot be filled honestly: "
+                    "whatever goes in there is invention, so it is dropped instead. Look at the share first, then drop.")
+        threshold = st.slider("Drop the columns whose share of missing cells is at least (%)", 50, 100, 95)
+        mostly = miss[miss["missing_%"] >= threshold][["column", "missing", "missing_%"]]
+        if mostly.empty:
+            st.caption(f"No column is {threshold}% empty or more.")
+        else:
+            st.dataframe(mostly, use_container_width=True, hide_index=True)
+            st.caption(" ".join(f"**{r['column']}** is {r['missing_%']:.1f}% empty," for _, r in mostly.iterrows())
+                         + " so keeping it would mean inventing the value for almost every patient.")
+            if st.button(f"Drop {len(mostly)} almost empty column(s)", type="primary"):
+                new = df.drop(columns=list(mostly["column"]))
+                ss.df = new
+                ss.cleaning_log.append(
+                    "Dropped " + ", ".join(f"{r['column']} ({r['missing_%']:.1f}% empty)"
+                                            for _, r in mostly.iterrows()) + ".")
+                st.success(f"Dropped {len(mostly)} column(s). The table is now {new.shape[1]} columns wide.")
+                st.rerun()
+        st.divider()
+        if miss["missing"].sum() == 0:
+            st.success("No missing values in the working data.")
         else:
             st.markdown("Choose a strategy per column. The suggested value is derived from the column's shape.")
             editable = miss[["column", "dtype", "missing", "missing_%", "suggested"]].copy()
@@ -376,37 +397,24 @@ elif page == "Data Cleaning":
                 st.rerun()
     with tabs[1]:
         st.markdown("**Step 2 - look for values that are not real values.** A text column can be full of \"?\", "
-                    "\"Unknown\" or \"Invalid\", and pandas counts them as ordinary categories. Turn them into "
-                    "missing values first, then count again.")
-        junk_tokens = ["?", "??", "unknown", "invalid", "n/a", "na", "null", "none", "-"]
-        found = []
-        for col in df.columns:
-            if df[col].dtype == object:
-                counts = df[col].astype(str).str.strip().str.lower().value_counts()
-                hits = {tok: int(counts.get(tok, 0)) for tok in junk_tokens if counts.get(tok, 0) > 0}
-                if hits:
-                    found.append({"column": col, "junk_values": ", ".join(f"{k} ({v:,})" for k, v in hits.items()),
-                                  "cells": sum(hits.values())})
+                    "\"Unknown\" or \"Invalid\", and pandas counts them as ordinary categories. Count them first, "
+                    "then convert them, then look at the missing count change.")
         if ss.load_log:
-            st.caption("**What the loader already did when the file was opened:**")
+            st.caption("**What happened when the file was opened:**")
             for line in ss.load_log:
                 st.caption(f"· {line}")
-        if not found:
-            st.success("No junk markers are left in the text columns: the loader converted them when the file was "
-                       "opened, and the lines above say how many.")
+        junk = io_utils.marker_table(df)
+        if junk.empty:
+            st.success("No placeholder markers are left in the text columns.")
         else:
-            junk_table = pd.DataFrame(found).sort_values("cells", ascending=False)
-            st.dataframe(junk_table, use_container_width=True, hide_index=True)
-            st.caption(f"{int(junk_table['cells'].sum()):,} cells are markers rather than values.")
+            st.dataframe(junk, use_container_width=True, hide_index=True)
+            st.caption(f"{int(junk['cells'].sum()):,} cells are markers rather than values, in "
+                       f"{len(junk)} column(s). The missing count above does not see them yet, because pandas "
+                       f"reads \"?\" as an ordinary category.")
             if st.button("Turn these markers into missing values", type="primary"):
-                new_df = df.copy()
-                for col in junk_table["column"]:
-                    new_df[col] = new_df[col].apply(
-                        lambda v: np.nan if isinstance(v, str) and v.strip().lower() in junk_tokens else v)
+                new_df, log = io_utils.map_sentinels(df)
                 ss.df = new_df
-                ss.cleaning_log.append(
-                    f"Converted {int(junk_table['cells'].sum()):,} junk markers into missing values "
-                    f"(missing cells {total_missing:,} -> {int(new_df.isna().sum().sum()):,}).")
+                ss.cleaning_log += log
                 st.rerun()
 
     with tabs[2]:
