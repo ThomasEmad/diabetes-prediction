@@ -84,36 +84,16 @@ def pretty_class(target, value):
 def default_target(df):
     """Guess the target column of an unknown dataset.
 
-    Order: the last column when it looks like a target (a 0/1 column, or a small
-    text category), then the last column as it is, then a binary 0/1 column
-    anywhere, then the first small text category. In a file exported for a
-    supervised task the target is normally last, so that comes first. It is only
-    a default; the Preprocessing page lets the user pick any column.
+    The last column wins: it is the target in a file exported for a supervised
+    task, and it is returned whether or not it looks like one, because a guess
+    that prefers a 0/1 column anywhere in the file picks a feature instead (in
+    this dataset that would be hypertension, not diabetes). It is only a
+    default; the Preprocessing page lets the user pick any column.
     """
     cols = list(df.columns)
     if not cols:
         return None
-    last = cols[-1]
-
-    def binary(c):
-        try:
-            vals = set(pd.to_numeric(df[c], errors="coerce").dropna().unique().tolist())
-        except Exception:
-            return False
-        return len(vals) == 2 and vals <= {0, 1}
-
-    def small_text(c):
-        try:
-            return io_utils.is_text_series(df[c]) and 2 <= df[c].nunique(dropna=True) <= 10
-        except Exception:
-            return False
-
-    try:
-        if binary(last) or small_text(last):
-            return last
-        return last
-    except Exception:
-        return last
+    return cols[-1]
 
 
 def model_file():
