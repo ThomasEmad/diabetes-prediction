@@ -1018,6 +1018,8 @@ elif page == "Export":
     if st.button("Generate PDF report", type="primary"):
         ctx = {
             "dataset": {"rows": df.shape[0], "cols": df.shape[1]},
+            "target": ss.target,
+            "dataset_name": ss.source_name,
             "quality": quality.quality_report(df),
             "missing_table": cleaning.missing_table(df),
             "describe": io_utils.describe_numeric(df),
@@ -1039,5 +1041,5 @@ elif page == "Export":
                            mime="application/pdf")
 
 st.divider()
-st.caption("Built for the Data Mining final project - diabetes prediction on 100,000 records. "
-           "Every number on screen is computed from the data currently loaded.")
+st.caption("Built for the Data Mining final project - diabetes prediction. "
+           "Every number on screen is computed from the data currently loaded, whatever file that is.")

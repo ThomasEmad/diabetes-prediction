@@ -107,6 +107,6 @@ requirements.txt           what the app needs
 
 ## Links
 
-- Repository: https://github.com/ThomasEmad/hospital-readmission
+- Repository: https://github.com/ThomasEmad/diabetes-prediction
 
 The application runs locally with `streamlit run app.py`; nothing is hosted.
