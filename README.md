@@ -45,7 +45,10 @@ python scripts/make_diabetes_notebook.py    # regenerates the notebook
 jupyter nbconvert --to notebook --execute --inplace notebooks/diabetes_analysis_simple.ipynb
 ```
 
-`notebooks/diabetes_analysis_simple.ipynb` walks through the whole project with the outputs already stored, so it can be read without running anything: 56 cells, one idea per cell, no functions or classes.
+Two notebooks are in `notebooks/`:
+
+- **`diabetes_notebook_thomas.ipynb` is the submission.** It is Thomas's own notebook, exactly as he wrote it: 94 cells, 65 of them code, grouped in six parts (cleaning, EDA, charts, preprocessing, machine learning, save and predict). Open this one.
+- `diabetes_analysis_simple.ipynb` is the companion: the same project written cell by cell in the simplest form (65 cells, one idea per cell, no functions or classes), with its outputs stored. It is there for reading alongside, not as the submission.
 
 ## Project layout
 
@@ -71,7 +74,7 @@ data/                      diabetic_data.csv.gz (main), uci_ckd.csv, titanic.csv
 docs/                      Project_Report.pdf, Defense_Guide_AR.pdf, Walkthrough_AR.pdf
 reports/                   tables, figures, metrics, screenshots
 models/                    readmission_model.joblib (pipeline + label encoder)
-notebooks/                 diabetes_analysis_simple.ipynb (executed)
+notebooks/                 diabetes_notebook_thomas.ipynb (submission) + diabetes_analysis_simple.ipynb (companion)
 presentation/              slides
 ```
 

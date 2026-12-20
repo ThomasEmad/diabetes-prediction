@@ -1,0 +1,469 @@
+<!doctype html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>شرح النوتبوك</title>
+<style>
+@page { size: A4; margin: 0; }
+* { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+body { background:#141110; color:#f4efec; padding:13mm 14mm; margin:0;
+        font-family:"Noto Sans Arabic","Noto Naskh Arabic",sans-serif; font-size:10.5pt; line-height:1.75; }
+h1 { font-size:24pt; margin:0 0 4px; }
+h2 { font-size:14pt; color:#8fc4b4; margin:22px 0 8px; border-bottom:1px solid #2c2724; padding-bottom:4px; }
+p { margin:4px 0; }
+ul { margin:4px 18px 4px 0; padding:0; }
+li { margin:3px 0; }
+code { background:#221d1b; padding:1px 5px; border-radius:4px; font-size:9.5pt; color:#c9e3da;
+        direction:ltr; unicode-bidi:bidi-override; white-space:nowrap;
+        font-family:"DejaVu Sans Mono",monospace; }
+.kicker { color:#8fc4b4; font-size:9.5pt; letter-spacing:1px; }
+.sub { color:#b9b1ad; font-size:10pt; }
+.note { background:#1b2422; border:1px solid #2f4a43; border-right:3px solid #8fc4b4;
+         border-radius:8px; padding:10px 14px; margin:14px 0; page-break-inside:avoid; }
+.note-title { color:#8fc4b4; font-weight:600; margin-bottom:6px; }
+.step { background:#1d1917; border:1px solid #2c2724; border-right:3px solid #73a89a;
+         border-radius:8px; padding:8px 12px; margin:8px 0; page-break-inside:avoid; }
+.st-title { color:#8fc4b4; font-weight:600; margin-bottom:2px; }
+.num { color:#b9b1ad; font-weight:400; font-size:9pt; margin-left:6px; }
+.lbl { color:#b9b1ad; }
+.say { color:#f4efec; margin-top:2px; }
+table { width:100%; border-collapse:collapse; margin:8px 0; font-size:9.5pt; }
+th, td { border:1px solid #2c2724; padding:5px 7px; text-align:right; vertical-align:top; }
+th { background:#221d1b; color:#8fc4b4; }
+.small { font-size:9pt; color:#b9b1ad; }
+</style></head><body>
+<div class="kicker">مشروع التنقيب عن البيانات — توقّع رجوع مريض السكر للمستشفى في ٣٠ يوم</div>
+<h1>شرح النوتبوك خلية بخلية</h1>
+<div class="sub">النوتبوك بتاعك: ٩٤ خلية، ٦٥ منهم كود. كل خطوة تحت مربوطة برقم الخلية اللي في النوتبوك،
+ومجموعة في نفس الأجزاء الستة اللي إنت قسّمتها، فتقدر تلاقي مكانك بسرعة.</div>
+
+
+<div class="note">
+  <div class="note-title">قبل ما تبدأ: النوتبوك ده بيقرا ملف إيه بالظبط؟</div>
+  <p>النوتبوك بيفتح <b><code>diabetic_data_with_missing.csv</code></b>، وده <b>مش</b> اسم ملف UCI الأصلي، اللي اسمه
+  <b><code>diabetic_data.csv</code></b>. الملف اللي معاك نسخة متجهزة للتمرين، وده اللي بيحصل فيها:</p>
+  <ul>
+    <li>الملف الأصلي بيكتب الناقص علامة <b>?</b> في ٧ أعمدة (weight, medical_specialty, payer_code, diag_1, diag_2, diag_3, race)
+        وعددها <b>192,849</b> خلية، ومفيهوش ولا خانة فاضية واحدة.</li>
+    <li>في ملفك، العلامات دي بقت <b>خانات فاضية</b>، واتشال منه عمودين (<b>weight</b> و<b>payer_code</b>)،
+        فبقى ٤٨ عمود بدل ٥٠، والخانة الفاضية متفرقة في كل الأعمدة تقريبًا.</li>
+    <li>عشان كده خلية ٣ مكتوب فيها <code>keep_default_na=False</code> مع <code>na_values</code> مضبوطة على الخانة الفاضية:
+        الخانة الفاضية بس هي الناقص، وكلمة None في max_glu_serum وA1Cresult بتفضل قيمة،
+        لأن معناها «التحليل ما اتعملش» ودي معلومة مش نقص.</li>
+  </ul>
+  <p><b>اللي تقوله لو اتسألت «الناقص جاي منين؟»:</b> «الملف اللي معايا نسخة اتحوّل فيها الناقص من علامة استفهام
+  لخانة فاضية، واتشال منها عمودين مش موجودين فيه، فبحسب الفاضي بس كقيمة ناقصة.»</p>
+  <p><b>وحاجة لازم تعرفها:</b> خلية ١١ بتحوّل «?» لناقص، لكن في ملفك مفيش «?» أصلًا، فهي بتنضف
+  <b>Unknown/Invalid</b> والمسافات الزايدة بس. ولو فتحت الملف الأصلي UCI بنفس النوتبوك، لازم تضيف «?»
+  لـ<code>na_values</code>، وإلا هتتقرا كفئة عادية وتدخل الموديل غلط.</p>
+</div>
+
+
+<h2>قبل ما تبدأ: رقمين مهمين</h2>
+<div class="step">
+  <div class="st-title">حجم الداتا وعدم التوازن</div>
+  <p>١٠١٬٧٦٦ زيارة لـ٧١٬٥١٨ مريض، ٤٨ عمود، ومفيش صف مكرر. الهدف ١١.٢٪ بس، يعني ٨٨.٨٪ من الإجابات «لا».</p>
+  <p class="say">«الداتا ١٠١ ألف زيارة لمريض واحد وسبعين ألف مريض، والرجوع في ٣٠ يوم ١١.٢٪ بس،
+  فالدقة لوحدها مضللة: موديل بيقول لا دايمًا هيكون ٨٨.٨٪ دقة وهو مش بيعمل حاجة.»</p>
+</div>
+
+<h2>الجزء الأول: تنظيف البيانات</h2>
+    <div class="step">
+      <div class="st-title"><span class="num">خلية 1</span> تحميل المكتبات</div>
+      <p><span class="lbl">بيعمل إيه:</span> بيستدعي numpy وpandas وmatplotlib وseaborn وjoblib، ويقفل التحذيرات، ويظبط حجم الرسمة الافتراضي.</p>
+      <p><span class="lbl">ليه:</span> كل الأدوات في أول خلية عشان أي حد يفتح النوتبوك يعرف إنه محتاج إيه، والتحذيرات بتتغطى عشان المخرجات تفضل مقروءة.</p>
+      <p class="say">«ببدأ بتحميل المكتبات اللي هشتغل بيها، وبقفل التحذيرات عشان الجداول تبان نضيفة.»</p>
+    </div>
+    <div class="step">
+      <div class="st-title"><span class="num">خلية 3</span> قراءة الملف</div>
+      <p><span class="lbl">بيعمل إيه:</span> بيقرا <code>diabetic_data_with_missing.csv</code> وبيسيب None كقيمة عادية، والخانة الفاضية بس هي اللي بتتحسب ناقصة، لأن ده مضبوط في <code>read_csv</code>.</p>
+      <p><span class="lbl">ليه:</span> لأن كلمة None في max_glu_serum وA1Cresult مش ناقصة، دي معناها إن التحليل ما اتعملش، فلو pandas حسبها NaN هنخسر معلومة حقيقية.</p>
+      <p class="say">«الملف اللي عندي مكتوب فيه الناقص كخانة فاضية، فظبطت القراءة إن الفاضي بس هو الناقص، وسبت None كقيمة لأن معناها التحليل ما اتعملش.»</p>
+    </div>
+    <div class="step">
+      <div class="st-title"><span class="num">خلية 4</span> شكل الجدول</div>
+      <p><span class="lbl">بيعمل إيه:</span> info: ١٠١٬٧٦٦ صف و٤٨ عمود، ١٣ عمود رقمي و٣٥ نصي.</p>
+      <p><span class="lbl">ليه:</span> قبل أي تنظيف لازم أعرف الأنواع، لأن النصي بيتعامل غير الرقمي.</p>
+      <p class="say">«الجدول ١٠١ ألف صف و٤٨ عمود، منهم ١٣ رقمي والباقي نصي.»</p>
+    </div>
+    <div class="step">
+      <div class="st-title"><span class="num">خلية 5</span> الإحصاء الوصفي</div>
+      <p><span class="lbl">بيعمل إيه:</span> describe().T لكل الأعمدة الرقمية: المتوسط والوسيط والحد الأدنى والأعلى.</p>
+      <p><span class="lbl">ليه:</span> عشان أشوف المقاييس: كلها أعداد صغيرة، مفيش عمود بمقياس كبير غير المعرّفات.</p>
+      <p class="say">«الإحصاء الوصفي بيوريني إن الأعمدة الرقمية كلها أعداد زيارات وأدوية، مفيش وحدات قياس مختلفة.»</p>
+    </div>
+    <div class="step">
+      <div class="st-title"><span class="num">خلية 6</span> عدّ الناقص</div>
+      <p><span class="lbl">بيعمل إيه:</span> بيطبع عدد الناقص في كل عمود فيه نقص.</p>
+      <p><span class="lbl">ليه:</span> ده أول رقم في التنظيف: من غير ما أعرف الناقص فين، مفيش قرار.</p>
+      <p class="say">«الناقص موجود في معظم الأعمدة، وأكبر عمود هو medical_specialty.»</p>
+    </div>
+    <div class="step">
+      <div class="st-title"><span class="num">خلية 7</span> نسبة الناقص</div>
+      <p><span class="lbl">بيعمل إيه:</span> بيحسب النسبة المئوية ويرتبها: medical_specialty ٥٠.٤٪، diag_3 ٩.٢٪، race ٨.٥٪، insulin ٧.٩٪، num_medications ٧.٧٪.</p>
+      <p><span class="lbl">ليه:</span> النسبة أهم من العدد: ٥٠٪ ناقص معناها عمود مش ممكن يتعبي، و٨٪ معناها يتعبي.</p>
+      <p class="say">«أعلى عمود ناقص ٥٠٪، والباقي بين ٨ و٩٪، وده اللي هيحدد أعمّر إزاي كل عمود.»</p>
+    </div>
+    <div class="step">
+      <div class="st-title"><span class="num">خلية 8</span> التكرار والمرضى</div>
+      <p><span class="lbl">بيعمل إيه:</span> duplicated بيطلع صفر، encounter_id كله فريد، والمرضى ٧١٬٥١٨ من ١٠١٬٧٦٦ زيارة.</p>
+      <p><span class="lbl">ليه:</span> عشان أفرّق بين صف مكرر يتشال، ومريض متكرر مينفعش يتشال لأنه زيارات حقيقية.</p>
+      <p class="say">«مفيش ولا صف مكرر، لكن ١٠١ ألف زيارة لـ٧١ ألف مريض، يعني التكرار الحقيقي هنا مريض مش صف.»</p>
+    </div>
+    <div class="step">
+      <div class="st-title"><span class="num">خلية 9</span> الفئات في الأعمدة النصية</div>
+      <p><span class="lbl">بيعمل إيه:</span> value_counts لتسعة أعمدة: race وgender وage وmax_glu_serum وA1Cresult وinsulin وchange وdiabetesMed وreadmitted.</p>
+      <p><span class="lbl">ليه:</span> لازم أشوف القيم بنفسي: فيها Unknown/Invalid، والعمر نطاق، والأدوية No/Down/Steady/Up.</p>
+      <p class="say">«بصيت على القيم في الأعمدة النصية، فلقيت gender فيه Unknown/Invalid، والعمر مكتوب نطاق، والأدوية أربع حالات.»</p>
+    </div>
+    <div class="step">
+      <div class="st-title"><span class="num">خلية 11</span> القيم اللي مش قيم</div>
+      <p><span class="lbl">بيعمل إيه:</span> بيشيل المسافات الزايدة من النصوص، ويحوّل Unknown/Invalid وunknown و? وN/A وmissing لقيم ناقصة.</p>
+      <p><span class="lbl">ليه:</span> دي مش قيم حقيقية، ولو سبناها الموديل يتعلم فئة اسمها «مش عارف».</p>
+      <p class="say">«نضفت المسافات وحوّلت العلامات اللي مش قيم لقيم ناقصة، زي Unknown/Invalid في gender.»</p>
+    </div>
+    <div class="step">
+      <div class="st-title"><span class="num">خلية 13</span> العمر من نطاق لرقم</div>
+      <p><span class="lbl">بيعمل إيه:</span> خريطة من كل نطاق زي [70-80) لمنتصفه ٧٥، وبعدها value_counts للتأكد.</p>
+      <p><span class="lbl">ليه:</span> العمر في الملف نص على شكل نطاق، والموديل محتاج رقم.</p>
+      <p class="say">«العمر كان مكتوب نطاق نص، فحوّلته لمنتصف النطاق عشان يبقى عمود رقمي واحد بدل عشر فئات.»</p>
+    </div>
+    <div class="step">
+      <div class="st-title"><span class="num">خلية 15</span> الهدف</div>
+      <p><span class="lbl">بيعمل إيه:</span> readmitted_30d = ١ لو readmitted == '<30'، وبعدها بيحذف العمود الأصلي؛ النسبة ١١.٢٪.</p>
+      <p><span class="lbl">ليه:</span> السؤال اللي المشروع بيجاوب عليه: هيرجع في خلال ٣٠ يوم ولا لأ.</p>
+      <p class="say">«حوّلت السؤال لـ١ و٠: ١١.٢٪ بس من الزيارات رجعت في أقل من ٣٠ يوم، ودي الفئة اللي يهمنا نلقطها.»</p>
+    </div>
+    <div class="step">
+      <div class="st-title"><span class="num">خلية 17</span> التكرار والأعمدة الثابتة</div>
+      <p><span class="lbl">بيعمل إيه:</span> drop_duplicates، وبعدها بيحذف الأعمدة اللي قيمة واحدة (examide وcitoglipton)، والناتج ٤٦ عمود.</p>
+      <p><span class="lbl">ليه:</span> العمود الثابت مفيهوش معلومة، والصف المكرر بيخلي الموديل يحفظ مش يتعلم.</p>
+      <p class="say">«مفيش تكرار، فحذفت الأعمدة الثابتة اللي كل صفوفها نفس القيمة لأنها مش بتضيف حاجة.»</p>
+    </div>
+    <div class="step">
+      <div class="st-title"><span class="num">خلية 19</span> الأكواد اللي شكلها رقم</div>
+      <p><span class="lbl">بيعمل إيه:</span> admission_type_id وdischarge_disposition_id وadmission_source_id بيتحولوا لنص زي code_1.</p>
+      <p><span class="lbl">ليه:</span> القيم دي أكواد مش كميات: ١ و٢ و٣ مش معناها أكبر وأصغر.</p>
+      <p class="say">«أعمدة نوع الدخول ومكان الخروج مصدرها أكواد، فحوّلتها لنص عشان تتعامل كفئة مش كرقم.»</p>
+    </div>
+    <div class="step">
+      <div class="st-title"><span class="num">خلية 21</span> القيم الشاذة</div>
+      <p><span class="lbl">بيعمل إيه:</span> لكل عمود رقمي: حدود IQR × ٣، والقيم برّه الحد بتتقص على الحد، مع طباعة عددها لكل عمود.</p>
+      <p><span class="lbl">ليه:</span> الإقامة الطويلة أو عدد فحوصات كبير مش غلطة إدخال، فمش بنحذف الصف، بنقص القيمة المتطرفة.</p>
+      <p class="say">«حسبت الشواذ بحدود IQR × ٣ وقصّيتها على الحد، مش حذفت صفوف، لأن المريض اللي قعد طويل مريض حقيقي.»</p>
+    </div>
+    <div class="step">
+      <div class="st-title"><span class="num">خلية 23</span> تعبئة الناقص</div>
+      <p><span class="lbl">بيعمل إيه:</span> medical_specialty بتاخد فئة اسمها Missing، والباقي: وسيط للأرقام وأكثر قيمة تكرارًا للنصوص، والناتج صفر ناقص.</p>
+      <p><span class="lbl">ليه:</span> التخصص ناقص في نص الجدول، فلو مليته بالأكثر تكرارًا هكون اخترعت تخصص؛ الفئة Missing أصدق.</p>
+      <p class="say">«ملأت الأرقام بالوسيط والنصوص بالأكثر تكرارًا، لكن medical_specialty سبتها فئة اسمها Missing لأنها ناقصة في نص الجدول.»</p>
+    </div>
+    <div class="step">
+      <div class="st-title"><span class="num">خلية 24</span> حفظ النسخة المنظفة</div>
+      <p><span class="lbl">بيعمل إيه:</span> بيحفظ diabetes_cleaned.csv.</p>
+      <p><span class="lbl">ليه:</span> عشان أستخدم النسخة المنظفة في التحليل والرسومات من غير ما أعيد التنظيف كل مرة.</p>
+      <p class="say">«حفظت النسخة المنظفة في ملف عشان أي حد يقدر يراجعها.»</p>
+    </div><h2>الجزء الثاني: تحليل البيانات (EDA)</h2>
+    <div class="step">
+      <div class="st-title"><span class="num">خلية 26</span> نسخة للتحليل</div>
+      <p><span class="lbl">بيعمل إيه:</span> df_eda نسخة، وdescribe للأعمدة الرقمية.</p>
+      <p><span class="lbl">ليه:</span> عشان أرسم بالنصوص الأصلية من غير ما ألمس جدول الموديل.</p>
+      <p class="say">«بدأت التحليل الوصفي على النسخة المنظفة.»</p>
+    </div>
+    <div class="step">
+      <div class="st-title"><span class="num">خلية 27</span> جدول الإحصاءات</div>
+      <p><span class="lbl">بيعمل إيه:</span> mean وmedian وmode وstd وmin وmax في جدول واحد.</p>
+      <p><span class="lbl">ليه:</span> الأرقام لوحدها مش كفاية، لازم النوع والمتوسط والانحراف مع بعض.</p>
+      <p class="say">«جمعت المتوسط والوسيط والمنوال والانحراف في جدول واحد.»</p>
+    </div>
+    <div class="step">
+      <div class="st-title"><span class="num">خلية 28</span> توزيع الفئات</div>
+      <p><span class="lbl">بيعمل إيه:</span> نسب race وgender وinsulin وdiabetesMed.</p>
+      <p><span class="lbl">ليه:</span> عشان أعرف التركيبة: أغلبهم Caucasian، والذكور والإناث متقاربين.</p>
+      <p class="say">«توزيع الفئات بيبين إن الداتا مش متوازنة في race، والذكور والإناث شبه بعض.»</p>
+    </div>
+    <div class="step">
+      <div class="st-title"><span class="num">خلية 30</span> متوسطات المجموعتين</div>
+      <p><span class="lbl">بيعمل إيه:</span> groupby على readmitted_30d ومتوسط كل الأعمدة الرقمية.</p>
+      <p><span class="lbl">ليه:</span> أول مقارنة: اللي رجع واللي مرجعش، متوسطاتهم مختلفة في إيه؟</p>
+      <p class="say">«قارنت متوسطات اللي رجع واللي مرجعش: اللي رجع عنده زيارات سابقة وفحوصات أكتر.»</p>
+    </div>
+    <div class="step">
+      <div class="st-title"><span class="num">خلية 31</span> الإعادة حسب العمر</div>
+      <p><span class="lbl">بيعمل إيه:</span> groupby age: نسبة الإعادة وعدد الصفوف لكل فئة عمرية.</p>
+      <p><span class="lbl">ليه:</span> عشان أشوف هل السن بيفرق فعلًا.</p>
+      <p class="say">«نسبة الإعادة بتزيد مع السن لحد فئة معينة، وبعدها الأعداد بتقل.»</p>
+    </div>
+    <div class="step">
+      <div class="st-title"><span class="num">خلية 32</span> الإعادة حسب الأنسولين</div>
+      <p><span class="lbl">بيعمل إيه:</span> groupby insulin: نسبة الإعادة وعدد الحالات.</p>
+      <p><span class="lbl">ليه:</span> الأنسولين مؤشر على شدة المرض، فممكن يفرق.</p>
+      <p class="say">«المرضى اللي بياخدوا أنسولين نسبتهم في الرجوع أعلى.»</p>
+    </div>
+    <div class="step">
+      <div class="st-title"><span class="num">خلية 33</span> تغيير الدوا × مرض السكر</div>
+      <p><span class="lbl">بيعمل إيه:</span> groupby على change وdiabetesMed، والناتج جدول متقاطع.</p>
+      <p><span class="lbl">ليه:</span> سؤالين في نفس الوقت: هل الدوا اتغير؟ وهل فيه دوا سكر أصلًا؟</p>
+      <p class="say">«اللي الدوا بتاعه اتغير نسبتهم أعلى، وده منطقي لأن حالته كانت متقلبة.»</p>
+    </div>
+    <div class="step">
+      <div class="st-title"><span class="num">خلية 35</span> مدة الإقامة</div>
+      <p><span class="lbl">بيعمل إيه:</span> describe وskewness لعمود time_in_hospital.</p>
+      <p><span class="lbl">ليه:</span> لازم أعرف شكل التوزيع: متماثل ولا ملتوي، لأن ده بيأثر على الرسمة والمقياس.</p>
+      <p class="say">«مدة الإقامة ملتوية يمين: أغلبها ٢-٤ أيام وقليل جدًا أسبوعين.»</p>
+    </div>
+    <div class="step">
+      <div class="st-title"><span class="num">خلية 36</span> الارتباط بالهدف</div>
+      <p><span class="lbl">بيعمل إيه:</span> ارتباط أربعة أعمدة مهمة مع readmitted_30d.</p>
+      <p><span class="lbl">ليه:</span> عشان أشوف أي متغير ماشي مع النتيجة وفي أي اتجاه.</p>
+      <p class="say">«أقوى ارتباط مع عدد الدخولات السابقة، والباقي ارتباط ضعيف.»</p>
+    </div>
+    <div class="step">
+      <div class="st-title"><span class="num">خلية 37</span> كل الارتباطات مرتبة</div>
+      <p><span class="lbl">بيعمل إيه:</span> مصفوفة ارتباط كل الأعمدة الرقمية بالهدف، مرتبة.</p>
+      <p><span class="lbl">ليه:</span> ترتيب واحد يوريني أهم المتغيرات الرقمية كلها.</p>
+      <p class="say">«رتبت الأعمدة حسب الارتباط بالهدف، فطلع عدد الزيارات السابقة وعدد التشخيصات في المقدمة.»</p>
+    </div>
+    <div class="step">
+      <div class="st-title"><span class="num">خلية 38</span> جدول متقاطع</div>
+      <p><span class="lbl">بيعمل إيه:</span> عمود مؤقت visits_band (٠، ١، ٢-٣، ٤+) مع insulin، ونسبة الإعادة في كل خلية.</p>
+      <p><span class="lbl">ليه:</span> عشان أشوف التفاعل بين متغيرين مش كل واحد لوحده.</p>
+      <p class="say">«عملت نطاقات لعدد الزيارات وقارنتها بالأنسولين، والنسبة بتزيد مع الزيارات في كل حالة.»</p>
+    </div>
+    <div class="step">
+      <div class="st-title"><span class="num">خلية 39</span> حذف العمود المؤقت</div>
+      <p><span class="lbl">بيعمل إيه:</span> بيحذف visits_band.</p>
+      <p><span class="lbl">ليه:</span> عمود اتعمل للعرض بس، ومينفعش يفضل في بيانات الموديل لأنه نسخة من عمود تاني.</p>
+      <p class="say">«شلت العمود المؤقت بعد ما شفته، عشان مايدخلش في الموديل كنسخة مكررة.»</p>
+    </div><h2>الجزء الثالث: الرسومات</h2>
+    <div class="step">
+      <div class="st-title"><span class="num">خلية 42</span> هيستوجرام مدة الإقامة</div>
+      <p><span class="lbl">بيعمل إيه:</span> توزيع عدد الأيام في المستشفى.</p>
+      <p><span class="lbl">ليه:</span> أشوف شكل المتغير الأساسي.</p>
+      <p class="say">«الرسمة بتوريني إن معظم المرضى بيقعدوا من يوم لتلاتة.»</p>
+    </div>
+    <div class="step">
+      <div class="st-title"><span class="num">خلية 43</span> عدد الأدوية × الرجوع</div>
+      <p><span class="lbl">بيعمل إيه:</span> هيستوجرام لعدد الأدوية مقسوم على النتيجة.</p>
+      <p><span class="lbl">ليه:</span> مقارنة توزيعين في رسمة واحدة.</p>
+      <p class="say">«توزيع عدد الأدوية شبه بعضه في المجموعتين، يعني مش هو اللي بيفرق.»</p>
+    </div>
+    <div class="step">
+      <div class="st-title"><span class="num">خلية 44</span> Box plot</div>
+      <p><span class="lbl">بيعمل إيه:</span> مدة الإقامة للفئتين.</p>
+      <p><span class="lbl">ليه:</span> الـbox بيبين الوسيط والمدى والشواذ في نظرة.</p>
+      <p class="say">«الوسيط شبه بعض، بس المدى عند اللي رجع أوسع شوية.»</p>
+    </div>
+    <div class="step">
+      <div class="st-title"><span class="num">خلية 45</span> Violin</div>
+      <p><span class="lbl">بيعمل إيه:</span> عدد الأدوية حسب السن.</p>
+      <p><span class="lbl">ليه:</span> بيوريني التوزيع كامل مش الوسيط بس.</p>
+      <p class="say">«عدد الأدوية بيزيد مع السن، والسن الكبير عنده مدى أوسع.»</p>
+    </div>
+    <div class="step">
+      <div class="st-title"><span class="num">خلية 46</span> Bar</div>
+      <p><span class="lbl">بيعمل إيه:</span> عدد المرضى لكل فئة عرقية.</p>
+      <p><span class="lbl">ليه:</span> أشوف التركيبة السكانية للداتا.</p>
+      <p class="say">«أغلب الداتا Caucasian، فالموديل لازم يبقى حذر في التعميم على باقي الفئات.»</p>
+    </div>
+    <div class="step">
+      <div class="st-title"><span class="num">خلية 47</span> Pie</div>
+      <p><span class="lbl">بيعمل إيه:</span> نسبة الرجوع في ٣٠ يوم.</p>
+      <p><span class="lbl">ليه:</span> الرسمة اللي بتوضح عدم التوازن في جملة واحدة.</p>
+      <p class="say">«الرسمة دي أهم رسمة: ٨٨.٨٪ لا و١١.٢٪ أيوه، وده سبب إن الدقة لوحدها مضللة.»</p>
+    </div>
+    <div class="step">
+      <div class="st-title"><span class="num">خلية 48</span> Count plot</div>
+      <p><span class="lbl">بيعمل إيه:</span> الرجوع حسب الأنسولين.</p>
+      <p><span class="lbl">ليه:</span> مقارنة فئوية مباشرة.</p>
+      <p class="say">«المرضى اللي بياخدوا أنسولين نسبتهم أعلى في الرجوع.»</p>
+    </div>
+    <div class="step">
+      <div class="st-title"><span class="num">خلية 49</span> Scatter</div>
+      <p><span class="lbl">بيعمل إيه:</span> الفحوصات × الأدوية على ٣٠٠٠ صف عشوائي.</p>
+      <p><span class="lbl">ليه:</span> الـscatter بيرصد علاقة بين متغيرين، والعينة للسرعة.</p>
+      <p class="say">«مفيش علاقة قوية بين الفحوصات والأدوية، والنقط متداخلة.»</p>
+    </div>
+    <div class="step">
+      <div class="st-title"><span class="num">خلية 50</span> Line</div>
+      <p><span class="lbl">بيعمل إيه:</span> نسبة الإعادة حسب عدد الزيارات السابقة.</p>
+      <p><span class="lbl">ليه:</span> أوضح صورة لأقوى إشارة في الداتا.</p>
+      <p class="say">«الخط طالع: كل ما الزيارات السابقة تزيد، نسبة الرجوع تزيد.»</p>
+    </div>
+    <div class="step">
+      <div class="st-title"><span class="num">خلية 51</span> Heatmap</div>
+      <p><span class="lbl">بيعمل إيه:</span> مصفوفة ارتباط كل الأعمدة الرقمية مع بعض.</p>
+      <p><span class="lbl">ليه:</span> أشوف الارتباطات بين المتغيرات نفسها، مش مع الهدف بس.</p>
+      <p class="say">«الهيت ماب بيوريني إن المتغيرات مش مترابطة مع بعضها بقوة، فمفيش عمودين بيكرروا نفس المعلومة.»</p>
+    </div>
+    <div class="step">
+      <div class="st-title"><span class="num">خلية 52</span> فلتر</div>
+      <p><span class="lbl">بيعمل إيه:</span> مرضى أكبر من ٦٠ وقعدوا ٣ أيام أو أكتر، وعددهم ونسبة رجوعهم.</p>
+      <p><span class="lbl">ليه:</span> مثال على سؤال عملي: الفئة دي بالذات بترجع قد إيه؟</p>
+      <p class="say">«لو بصيت على شريحة واحدة، كبار السن اللي قعدوا ٣ أيام أو أكتر، نسبتهم أعلى من المتوسط.»</p>
+    </div><h2>الجزء الرابع: المعالجة المسبقة</h2>
+    <div class="step">
+      <div class="st-title"><span class="num">خلية 55</span> ترميز بالأرقام باليد</div>
+      <p><span class="lbl">بيعمل إيه:</span> خريطة للأدوية (No=0، Down=1، Steady=2، Up=3)، وللجنس وchange وdiabetesMed وmax_glu_serum وA1Cresult.</p>
+      <p><span class="lbl">ليه:</span> الأدوية ليها ترتيب معنوي، فالأرقام بتخليه واضح للموديل بدل أربع أعمدة.</p>
+      <p class="say">«رمّزت الأدوية يدويًا لأن حالاتها ليها ترتيب: مفيش تغيير، نقص، ثابت، زيادة.»</p>
+    </div>
+    <div class="step">
+      <div class="st-title"><span class="num">خلية 56</span> تجميع التشخيصات</div>
+      <p><span class="lbl">بيعمل إيه:</span> دالة diag_group بتحول أكواد ICD-9 لفئات: diabetes وcirculatory وrespiratory وdigestive وغيرها.</p>
+      <p><span class="lbl">ليه:</span> في كل عمود تشخيص حوالي ٧٠٠ كود؛ لو دخلوا زي ما هما هيعملوا مئات الأعمدة.</p>
+      <p class="say">«جمّعت التشخيصات لعائلات أمراض، لأن الأكواد بالمئات والموديل محتاج فئات قليلة مفهومة.»</p>
+    </div>
+    <div class="step">
+      <div class="st-title"><span class="num">خلية 57</span> تجميع التخصصات</div>
+      <p><span class="lbl">بيعمل إيه:</span> أشهر ١٠ تخصصات بتفضل، والباقي Other.</p>
+      <p><span class="lbl">ليه:</span> ٧٢ تخصص، وأغلبهم نادرين جدًا.</p>
+      <p class="say">«خصصت أشهر ١٠ تخصصات والباقي Other، عشان مايبقاش عندي ٧٢ عمود بمعلومة ضعيفة.»</p>
+    </div>
+    <div class="step">
+      <div class="st-title"><span class="num">خلية 58</span> One-Hot Encoding</div>
+      <p><span class="lbl">بيعمل إيه:</span> get_dummies لكل الأعمدة النصية بـdrop_first، والناتج ١٢٣ عمود بصفر ناقص.</p>
+      <p><span class="lbl">ليه:</span> الموديل بياخد أرقام، والفئات لازم تتحول لأعمدة ٠/١.</p>
+      <p class="say">«بعد الترميز بقى الجدول ١٢٣ عمود، ومفيش ناقص خلاص.»</p>
+    </div>
+    <div class="step">
+      <div class="st-title"><span class="num">خلية 60</span> هندسة المتغيرات</div>
+      <p><span class="lbl">بيعمل إيه:</span> total_visits = مجموع الزيارات السابقة، وmeds_changed = عدد الأدوية اللي اتغيرت.</p>
+      <p><span class="lbl">ليه:</span> متغيرين جداد بيلخصوا معلومة كانت متفرقة في أعمدة.</p>
+      <p class="say">«عملت متغيرين جداد: مجموع الزيارات السابقة، وعدد الأدوية اللي اتغيرت، وده بيلخص تاريخ المريض في رقمين.»</p>
+    </div>
+    <div class="step">
+      <div class="st-title"><span class="num">خلية 62</span> الهدف والمتغيرات</div>
+      <p><span class="lbl">بيعمل إيه:</span> y = readmitted_30d، X = كل حاجة ما عدا encounter_id وpatient_nbr، وpatients محفوظ للتقسيم.</p>
+      <p><span class="lbl">ليه:</span> المعرّفات مالهاش معنى للموديل، لكن patient_nbr مهم جدًا للتقسيم.</p>
+      <p class="say">«شلت المعرّفات من المتغيرات، بس سبت patient_nbr جانبًا عشان أقسّم بيه، لأن نفس المريض مايصحّش يبقى في التدريب والاختبار.»</p>
+    </div>
+    <div class="step">
+      <div class="st-title"><span class="num">خلية 64</span> اختيار المتغيرات</div>
+      <p><span class="lbl">بيعمل إيه:</span> SelectKBest بـf_classif وk='all' بيرتب كل الأعمدة بالـF-score ويرسم أعلى ١٥.</p>
+      <p><span class="lbl">ليه:</span> عشان أشوف المتغيرات اللي ليها علاقة إحصائية بالهدف.</p>
+      <p class="say">«رتبت المتغيرات بـF-score؛ أهمها الزيارات السابقة ومدة الإقامة وعدد التشخيصات.»</p>
+    </div>
+    <div class="step">
+      <div class="st-title"><span class="num">خلية 66</span> التقسيم بالمريض</div>
+      <p><span class="lbl">بيعمل إيه:</span> GroupShuffleSplit بنسبة ٨٠/٢٠ على patient_nbr: ٨١٬٦١٣ تدريب و٢٠٬١٥٣ اختبار، وصفر مريض مشترك.</p>
+      <p><span class="lbl">ليه:</span> التقسيم العشوائي بيحط نفس المريض في الجهتين فيطلع السكور أحسن من الحقيقة.</p>
+      <p class="say">«قسمت بالمريض مش بالصف: ٨١ ألف للتدريب و٢٠ ألف للاختبار، وصفر مريض موجود في الجهتين.»</p>
+    </div>
+    <div class="step">
+      <div class="st-title"><span class="num">خلية 68</span> القياس</div>
+      <p><span class="lbl">بيعمل إيه:</span> StandardScaler بيتعمل fit على التدريب بس، وبعدها transform للتدريب والاختبار.</p>
+      <p><span class="lbl">ليه:</span> المقاييس مختلفة، ولو حسبت المتوسط على الداتا كلها هسرّب معلومة من الاختبار.</p>
+      <p class="say">«وحّدت المقاييس بـStandardScaler، والـfit على التدريب بس عشان مفيش تسريب.»</p>
+    </div>
+    <div class="step">
+      <div class="st-title"><span class="num">خلية 70</span> عينة التدريب</div>
+      <p><span class="lbl">بيعمل إيه:</span> عينة عشوائية ٢٠٬٠٠٠ صف من التدريب.</p>
+      <p><span class="lbl">ليه:</span> التدريب على ٨٠ ألف صف بياخد وقت طويل، والعينة بتدي نفس الشكل أسرع.</p>
+      <p class="say">«دربت على ٢٠ ألف صف عشوائي للسرعة، والتقييم على الاختبار الكامل ٢٠٬١٥٣ صف.»</p>
+    </div><h2>الجزء الخامس: تعلم الآلة</h2>
+    <div class="step">
+      <div class="st-title"><span class="num">خلية 72</span> استدعاء الموديلات والمقاييس</div>
+      <p><span class="lbl">بيعمل إيه:</span> الموديلات السبعة ومقاييس التقييم: accuracy وprecision وrecall وF1 وAUC وconfusion matrix وROC.</p>
+      <p><span class="lbl">ليه:</span> كل الاستدعاءات في مكان واحد قبل التدريب.</p>
+      <p class="say">«جهزت الموديلات والمقاييس: دقة وprecision وrecall وF1 وAUC، ومصفوفة الارتباك ومنحنى ROC.»</p>
+    </div>
+    <div class="step">
+      <div class="st-title"><span class="num">خلية 73</span> تدريب سبعة موديلات</div>
+      <p><span class="lbl">بيعمل إيه:</span> لوجستيك، شجرة، راندوم فورست، KNN، SVM، Naive Bayes، Gradient Boosting؛ SVM على ٤٠٠٠ صف لأنه بطيء، والنتائج في جدول مرتب بـAUC.</p>
+      <p><span class="lbl">ليه:</span> مقارنة عادلة: نفس المتغيرات ونفس التقسيم لكل موديل.</p>
+      <p class="say">«دربت سبعة موديلات على نفس التقسيم؛ SVM على ٤ آلاف صف لأنه بطيء، والباقي على العينة كلها.»</p>
+    </div>
+    <div class="step">
+      <div class="st-title"><span class="num">خلية 75</span> ضبط الراندوم فورست</div>
+      <p><span class="lbl">بيعمل إيه:</span> GridSearchCV على n_estimators وmax_depth، ٣ طيّات، والاختيار بـroc_auc.</p>
+      <p><span class="lbl">ليه:</span> ضبط الإعدادات بيحسّن الموديل من غير ما أغيّر الداتا.</p>
+      <p class="say">«جربت شبكة إعدادات للراندوم فورست واخترت الأفضل بـAUC مش بالدقة.»</p>
+    </div>
+    <div class="step">
+      <div class="st-title"><span class="num">خلية 76</span> تقييم الموديل المضبوط</div>
+      <p><span class="lbl">بيعمل إيه:</span> بيحسب نفس المقاييس للموديل المضبوط على الاختبار.</p>
+      <p><span class="lbl">ليه:</span> عشان يتحط في المقارنة زي الباقي.</p>
+      <p class="say">«الموديل المضبوط اتقاس على نفس الاختبار عشان يبقى في نفس الجدول.»</p>
+    </div>
+    <div class="step">
+      <div class="st-title"><span class="num">خلية 78</span> Ensemble Learning</div>
+      <p><span class="lbl">بيعمل إيه:</span> Bagging وAdaBoost وVoting (soft) وStacking، وكلهم بيتدربوا ويتقاسوا بنفس الطريقة.</p>
+      <p><span class="lbl">ليه:</span> المطلوب في المشروع، وفكرة مختلفة: نجمع موديلات بدل واحد.</p>
+      <p class="say">«جربت أربع طرق تجميع: Bagging وBoosting وVoting وStacking، وكلها بنفس التقسيم.»</p>
+    </div>
+    <div class="step">
+      <div class="st-title"><span class="num">خلية 80</span> جدول المقارنة</div>
+      <p><span class="lbl">بيعمل إيه:</span> concat لكل النتائج وترتيب بـAUC: Gradient Boosting الأول بـ٠.٦٦٥، بعده Voting ٠.٦٦٤، وRandom Forest وLogistic في حدود ٠.٦٥.</p>
+      <p><span class="lbl">ليه:</span> جدول واحد يحسم أي موديل أفضل، والقرار بـAUC لأن الدقة مضللة.</p>
+      <p class="say">«الجدول بيوريني إن كل الموديلات في نطاق AUC من ٠.٦٥ لـ٠.٦٦، والفرق بينهم صغير جدًا.»</p>
+    </div>
+    <div class="step">
+      <div class="st-title"><span class="num">خلية 81</span> رسمة المقارنة</div>
+      <p><span class="lbl">بيعمل إيه:</span> barh لـaccuracy وrecall وf1 وauc لكل موديل.</p>
+      <p><span class="lbl">ليه:</span> الرسمة بتوضح إن الدقة عالية عند موديلات مش بتلقط حالات الرجوع.</p>
+      <p class="say">«الرسمة دي بتوضح المشكلة: موديلات دقتها ٨٩٪ بس recall بتاعها صفر تقريبًا.»</p>
+    </div>
+    <div class="step">
+      <div class="st-title"><span class="num">خلية 82</span> الموديل الأفضل وتقريره</div>
+      <p><span class="lbl">بيعمل إيه:</span> بيختار الأعلى AUC (Gradient Boosting) ويطبع classification_report.</p>
+      <p><span class="lbl">ليه:</span> ده الموديل اللي هيتحفظ ويتستخدم في التنبؤ.</p>
+      <p class="say">«أعلى AUC كان Gradient Boosting، بس تقريره بيوريني إنه بيلقط ١٪ بس من حالات الرجوع، ودي نقطة لازم أقولها بنفسي.»</p>
+    </div>
+    <div class="step">
+      <div class="st-title"><span class="num">خلية 83</span> مصفوفة الارتباك</div>
+      <p><span class="lbl">بيعمل إيه:</span> ConfusionMatrixDisplay للموديل الأفضل.</p>
+      <p><span class="lbl">ليه:</span> الجدول بيوريني كام حالة اتلقطت وكام فاتت.</p>
+      <p class="say">«المصفوفة بتوريني إن الموديل بيقول «لا» في أغلب الحالات، فبيلقط حالات قليلة جدًا من اللي بترجع.»</p>
+    </div>
+    <div class="step">
+      <div class="st-title"><span class="num">خلية 84</span> منحنى ROC</div>
+      <p><span class="lbl">بيعمل إيه:</span> ROC curve وAUC للموديل الأفضل على الاختبار.</p>
+      <p><span class="lbl">ليه:</span> بيقيس قدرة الترتيب مهما كانت العتبة.</p>
+      <p class="say">«AUC في حدود ٠.٦٦، يعني الموديل بيرتب أحسن من العشوائي لكن الإشارة في الداتا ضعيفة.»</p>
+    </div>
+    <div class="step">
+      <div class="st-title"><span class="num">خلية 86</span> أهمية المتغيرات</div>
+      <p><span class="lbl">بيعمل إيه:</span> feature_importances_ من الراندوم فورست المضبوط، أعلى ١٥ متغير.</p>
+      <p><span class="lbl">ليه:</span> عشان أعرف الموديل بيعتمد على إيه وهل ده منطقي طبيًا.</p>
+      <p class="say">«أهم المتغيرات: الزيارات السابقة ومدة الإقامة وعدد التشخيصات، ودي نفس اللي الدكتور بيبص عليها.»</p>
+    </div><h2>الجزء السادس: حفظ الموديل والتنبؤ</h2>
+    <div class="step">
+      <div class="st-title"><span class="num">خلية 89</span> حفظ الموديل</div>
+      <p><span class="lbl">بيعمل إيه:</span> joblib.dump للموديل وللـscaler، وطباعة اسم الموديل الأفضل.</p>
+      <p><span class="lbl">ليه:</span> عشان التنبؤ يشتغل بعد كده من غير إعادة تدريب.</p>
+      <p class="say">«حفظت الموديل والـscaler في ملفات، فالتنبؤ بيشتغل من غير ما أعيد التدريب.»</p>
+    </div>
+    <div class="step">
+      <div class="st-title"><span class="num">خلية 90</span> تنبؤ لمريض واحد</div>
+      <p><span class="lbl">بيعمل إيه:</span> بياخد صف حقيقي من الاختبار، ويغيّر عدد الزيارات لـ٣ ومدة الإقامة لـ٩، ويطبع الاحتمال (١٩.٩٪).</p>
+      <p><span class="lbl">ليه:</span> ده عرض عملي: الموديل بيطلع رقم ممكن يتفهم، مش بس جدول مقاييس.</p>
+      <p class="say">«جربت مريض من الاختبار وغيّرت زياراته لـ٣ وقعدته لـ٩ أيام، فطلع احتمال الرجوع ١٩.٩٪.»</p>
+    </div>
+    <div class="step">
+      <div class="st-title"><span class="num">خلية 91</span> تنبؤ لملف كامل</div>
+      <p><span class="lbl">بيعمل إيه:</span> بياخد أول ١٠٠ صف من الاختبار، يحفظهم new_patients.csv، يقرأهم، ويطلع عمود probability_30d.</p>
+      <p><span class="lbl">ليه:</span> ده شكل الاستخدام الحقيقي: ملف مرضى يدخل، واحتمال لكل واحد يطلع.</p>
+      <p class="say">«بيّنت إزاي أشتغل على ملف كامل: بقراه وأطلع لكل مريض احتمال، ومتوسط الاحتمالات كان حوالي ١٠٪.»</p>
+    </div>
+    <div class="step">
+      <div class="st-title"><span class="num">خلية 92</span> حفظ المنظف على الديسكتوب</div>
+      <p><span class="lbl">بيعمل إيه:</span> بيحفظ diabetes_cleaned.csv في مجلد Desktop.</p>
+      <p><span class="lbl">ليه:</span> عشان يبقى عنده نسخة جاهزة للمراجعة أو للتطبيق.</p>
+      <p class="say">«حفظت النسخة المنظفة على الديسكتوب؛ لو الجهاز مختلف المسار ده لازم يتغير.»</p>
+    </div>
+    <div class="step">
+      <div class="st-title"><span class="num">خلية 93</span> خلية فاضية</div>
+      <p><span class="lbl">بيعمل إيه:</span> مفيش فيها كود.</p>
+      <p><span class="lbl">ليه:</span> سيبتها فاضية في آخر النوتبوك، وممكن تتمسح من غير أي تأثير.</p>
+      <p class="say">«الخلية الأخيرة فاضية ومش بتعمل حاجة.»</p>
+    </div>
+
+<h2>الجزء السابع: كل مطلب في ورقة المتطلبات وفين اتحقق</h2>
+<table><tr><th>المطلب</th><th>فين في النوتبوك</th></tr><tr><td>تحميل الداتا واستكشافها (٣.١)</td><td>خلايا ٣-٩: قراءة، أنواع، إحصاء وصفي، ناقص، تكرار، فئات</td></tr><tr><td>تنظيف البيانات (٣.٢)</td><td>خلايا ١١-٢٤: قيم مزيفة، عمر، هدف، تكرار وأعمدة ثابتة، أكواد، شواذ، تعبئة، حفظ</td></tr><tr><td>التحليل الاستكشافي (٣.٣)</td><td>خلايا ٢٦-٣٩: إحصاء، توزيعات، group-by، ارتباط، جدول متقاطع</td></tr><tr><td>الرسومات (٣.٤)</td><td>خلايا ٤٢-٥٢: histogram, box, violin, bar, pie, count, scatter, line, heatmap</td></tr><tr><td>المعالجة المسبقة (٣.٥)</td><td>خلايا ٥٥-٧٠: ترميز، تجميع تشخيصات وتخصصات، one-hot، هندسة متغيرات، اختيار متغيرات، تقسيم، قياس، عدم توازن</td></tr><tr><td>اختيار الموديلات (٣.٦-أ)</td><td>خلية ٧٣: سبعة موديلات تصنيف</td></tr><tr><td>تطوير الموديل (٣.٦-ب)</td><td>هدف ١٥، متغيرات ٦٢، تقسيم ٦٦، ضبط ٧٥، منع تسريب ٦٦ و٦٨، حفظ ٨٩</td></tr><tr><td>التقييم (٣.٦-ج)</td><td>خلايا ٧٣ و٧٦: accuracy, precision, recall, F1؛ ٨٣ مصفوفة الارتباك؛ ٨٤ ROC وAUC</td></tr><tr><td>المقارنة والتفسير (٣.٦-د)</td><td>خلايا ٨٠-٨٢ و٨٦-٨٧: جدول مقارنة، اختيار الأفضل، أهمية المتغيرات، حدود وتحسينات</td></tr><tr><td>Ensemble Learning (٣.٦-هـ)</td><td>خلية ٧٨: Bagging وAdaBoost وVoting وStacking، ومقارنتهم في ٨٠</td></tr><tr><td>تكامل الموديل مع التطبيق (٣.٦-و)</td><td>خلايا ٩٠ و٩١: تنبؤ لمريض ولملف — جزئي، بدون تطبيق ويب</td></tr><tr><td>التطبيق الديناميكي (٤)</td><td>غير موجود في النوتبوك — التطبيق اللي عملناه هو اللي بيغطي ده</td></tr><tr><td>التصدير (٥)</td><td>خلايا ٢٤ و٩٢: CSV فقط؛ مفيش Excel ولا تقرير PDF ولا تصدير رسومات</td></tr><tr><td>اختبار داتا جديدة (٦-٣)</td><td>غير موجود: النوتبوك مبني على أعمدة الداتا دي بالاسم</td></tr><tr><td>بونص: تقرير جودة وPDF وهندسة متغيرات تلقائية (٧)</td><td>هندسة المتغيرات يدوية في خلية ٦٠؛ مفيش تقرير جودة تلقائي ولا PDF</td></tr></table>
+
+<h2>حاجات النوتبوك مش مغطيها — قولها بنفسك قبل ما حد يسألك</h2>
+<div class="note">
+<ul><li>مفيش تطبيق ويب جوه النوتبوك؛ ده في التطبيق اللي عملناه (Streamlit) وبيغطي القسم ٤ كامل.</li><li>الرسومات ثابتة ومش تفاعلية ومفيش فيها اختيار أعمدة؛ المطلوب في ٣.٤ بيتحقق في صفحة Visualization في التطبيق.</li><li>مفيش تصدير Excel ولا تقرير PDF ولا تصدير رسومات من النوتبوك؛ موجود في صفحة Export.</li><li>مفيش اختبار على داتا تانية، والنوتبوك بيعتمد على أسماء أعمدة الداتا دي، فمش dataset-independent.</li><li>SelectKBest متظبط على k='all'، يعني بيرتب المتغيرات بس ومش بيقلل عددها فعليًا؛ لو الدكتور سأل: ده ترتيب مش اختيار.</li><li>الموديل المختار بـAUC (Gradient Boosting) الـrecall بتاعه ٠.٠٠٥، يعني بيلقط ١٪ من حالات الرجوع؛ اللوجستيك والراندوم فورست بيلقطوا أكتر (F1 حوالي ٠.٢٥) فده اختيار لازم تشرحه بنفسك.</li><li>خلية ٩٢ بتحفظ على Desktop، ولو الجهاز مختلف المسار لازم يتغير.</li></ul>
+</div>
+
+<p class="small">المرجع: General Project Requirements (الأقسام ٣.١ لحد ٧). الخلايا مذكورة بأرقامها كما هي في النوتبوك،
+والأرقام كلها من مخرجات الخلايا المحفوظة، مش من الذاكرة.</p>
+</body></html>
