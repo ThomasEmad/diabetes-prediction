@@ -62,6 +62,22 @@ def kpi_cards(items):
     st.markdown(f"<div class='kpi-grid'>{cards}</div>", unsafe_allow_html=True)
 
 
+def pretty_class(target, value):
+    """Words instead of 0/1 in the prediction result, for the targets we ship a demo for.
+
+    Falls back to the raw class for any other target, so a user's own file still reads sensibly.
+    """
+    words = {
+        "diabetes": {0: "No diabetes", 1: "Diabetes"},
+        "survived": {0: "Did not survive", 1: "Survived"},
+        "class": {0: "No disease", 1: "Disease"},
+    }
+    try:
+        return words.get(str(target), {}).get(int(value), str(value))
+    except (TypeError, ValueError):
+        return str(value)
+
+
 def default_target(df):
     """Guess the target column of an unknown dataset.
 
@@ -108,7 +124,7 @@ def load_csv_bytes(data: bytes, name: str):
 
 def load_demo(which: str):
     """Built-in demo datasets. The diabetes file ships gzipped to keep the repo small."""
-    files = {"diabetes": "diabetes_prediction_dataset.csv", "titanic": "titanic.csv"}
+    files = {"diabetes": "diabetes_prediction_dataset.csv"}
     df, log = io_utils.load_dataset(DATA_DIR / files[which])
     return df, log
 
@@ -223,17 +239,13 @@ with st.sidebar:
     st.caption("Data Mining final project - interactive analysis")
 
     st.markdown("**Data source**")
-    src = st.radio("Source", ["Demo: Diabetes prediction (100,000 rows)", "Demo: Titanic", "Upload a file"],
+    src = st.radio("Source", ["Demo: Diabetes prediction (100,000 rows)", "Upload a file"],
                    label_visibility="collapsed", index=0)
     if src == "Demo: Diabetes prediction (100,000 rows)":
         if ss.source_name != "diabetes_prediction_dataset.csv (100,000 rows)":
             df, log = load_demo("diabetes")
             df, ss.sample_note = maybe_sample(df, "the diabetes file")
             reset_data(df, "diabetes_prediction_dataset.csv (100,000 rows)", log)
-    elif src == "Demo: Titanic":
-        if ss.source_name != "titanic.csv (demo)":
-            df, log = load_demo("titanic")
-            reset_data(df, "titanic.csv (demo)", log)
     else:
         up = st.file_uploader("CSV or Excel", type=["csv", "xlsx", "xls"])
         if up is not None and ss.get("uploaded_name") != up.name:
@@ -267,8 +279,6 @@ with st.sidebar:
         # copy alone was enough to run out of memory, and every click then looked like it did nothing.
         if ss.source_name.startswith("diabetes_prediction"):
             fresh, log = load_demo("diabetes")
-        elif ss.source_name.startswith("titanic"):
-            fresh, log = load_demo("titanic")
         else:
             fresh, log = ss.df.copy(), list(ss.load_log)
         reset_data(fresh, ss.source_name, log)
@@ -940,11 +950,17 @@ elif page == "Machine Learning":
                 if ok:
                     row = pd.DataFrame([values])
                     pred = best_pipe.predict(row)[0]
-                    label = ss.class_order[int(pred)] if ss.class_order and task == "classification" else pred
+                    if ss.class_order and task == "classification":
+                        label = pretty_class(ss.target, ss.class_order[int(pred)])
+                    else:
+                        label = pretty_class(ss.target, pred) if task == "classification" else pred
                     st.success(f"Prediction: **{label}**")
                     if hasattr(best_pipe, "predict_proba"):
                         proba = best_pipe.predict_proba(row)[0]
-                        st.dataframe(pd.DataFrame({"class": [str(c) for c in best_pipe.classes_], "probability": proba.round(4)}),
+                        names = [pretty_class(ss.target, ss.class_order[int(c)]) if (ss.class_order and task == "classification")
+                                 else pretty_class(ss.target, c) if task == "classification" else str(c)
+                                 for c in best_pipe.classes_]
+                        st.dataframe(pd.DataFrame({"class": names, "probability": proba.round(4)}),
                                      use_container_width=True, hide_index=True)
             with tab2:
                 up = st.file_uploader("CSV with the same columns", type=["csv"], key="pred_up")

@@ -88,7 +88,7 @@ column, and the same cleaning, EDA, preprocessing, training and export pages ada
 ```
 app.py                     Streamlit application (8 pages)
 src/                       reusable pipeline: io_utils, cleaning, eda, viz, preprocessing, modeling, quality, report
-data/                      diabetes_prediction_dataset.csv (+ .csv.gz) and titanic.csv (the second demo)
+data/                      diabetes_prediction_dataset.csv (the only dataset the app loads)
 notebooks/                 diabetes_prediction.ipynb (the submission) and diabetes_notebook_thomas.ipynb
 models/                    saved model and scaler from the notebook
 reports/                   metrics, figures and tables produced by the pipeline
