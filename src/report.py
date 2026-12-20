@@ -63,7 +63,7 @@ def _footer(canvas, doc):
     canvas.line(doc.leftMargin, 1.35 * cm, A4[0] - doc.rightMargin, 1.35 * cm)
     canvas.setFont("Helvetica", 7.5)
     canvas.setFillColor(INK2)
-    canvas.drawString(doc.leftMargin, 1.0 * cm, "Hospital Readmission Prediction with Machine Learning - Data Mining Final Project")
+    canvas.drawString(doc.leftMargin, 1.0 * cm, "Analysis report - Data Mining final project")
     canvas.drawRightString(A4[0] - doc.rightMargin, 1.0 * cm, f"{doc.page}")
     canvas.restoreState()
 
@@ -126,7 +126,7 @@ def _kpi_row(items: Sequence[tuple]) -> Table:
     return t
 
 
-def build_pdf_report(ctx: Dict, out_path, title: str = "30-Day Hospital Readmission Prediction with Machine Learning",
+def build_pdf_report(ctx: Dict, out_path, title: str = "Analysis report",
                      subtitle: str = "Data Mining Final Project - General Data Analysis & Machine Learning Requirements",
                      author: str = "Thomas Emad", course: str = "Data Mining",
                      include_app_section: bool = True) -> str:
@@ -150,8 +150,8 @@ def build_pdf_report(ctx: Dict, out_path, title: str = "30-Day Hospital Readmiss
     story.append(Spacer(1, 1.0 * cm))
     acc = best.get("accuracy")
     story.append(_kpi_row([
-        (f"{ds.get('rows', '-')}", ctx.get("rows_label", "Patients in the dataset")),
-        (f"{ds.get('cols', '-')}", "Clinical attributes"),
+        (f"{ds.get('rows', '-')}", ctx.get("rows_label", "Rows in the dataset")),
+        (f"{ds.get('cols', '-')}", "Columns"),
         (f"{best.get('model', '-')}", "Best model"),
         (f"{acc:.1%}" if isinstance(acc, (int, float)) else "-", "Test accuracy"),
     ]))
@@ -164,11 +164,13 @@ def build_pdf_report(ctx: Dict, out_path, title: str = "30-Day Hospital Readmiss
 
     # ---------- 1. problem ----------
     story.append(Paragraph("1. Problem definition and objectives", ss["H1x"]))
+    target = ctx.get("target") or "the chosen target column"
     story.append(Paragraph(
-        "A patient discharged from hospital either comes back within a month or does not, and the difference matters "
-        "to the patient, to the ward and to the budget. The project asks one supervised question: given everything "
-        "recorded about a hospital visit (patient background, diagnoses, medication, length of stay, test results), "
-        "will this patient be <b>readmitted within 30 days</b> or not?", ss["Bodyx"]))
+        f"This report covers the dataset currently loaded in the application: {ds.get('rows', '-')} rows and "
+        f"{ds.get('cols', '-')} columns. It asks one supervised question: given the other columns, can "
+        f"<b>{target}</b> be predicted for a new row? Everything below - the cleaning, the exploration, the "
+        "preprocessing, the models and their scores - is computed from the data on screen, so the report always "
+        "describes the file it was generated from.", ss["Bodyx"]))
     story.append(Paragraph("Objectives, as the brief sets them:", ss["H2x"]))
     for b in [
         "Understand and clean a real, messy clinical dataset, and justify every cleaning decision.",
@@ -182,19 +184,15 @@ def build_pdf_report(ctx: Dict, out_path, title: str = "30-Day Hospital Readmiss
     # ---------- 2. dataset ----------
     story.append(Paragraph("2. Dataset", ss["H1x"]))
     story.append(Paragraph(
-        "The data is the <b>Diabetes 130-US hospitals</b> dataset from the UCI Machine Learning Repository "
-        "(Strack et al., 2014): 101,766 hospital visits from 130 US hospitals between 1999 and 2008, 50 columns and "
-        "71,518 distinct patients. It is a good fit for this project because it is real and messy at scale: it uses "
-        "\"?\" for missing, several columns are administrative rather than clinical, one patient can appear dozens "
-        "of times, and only 11% of the visits are followed by a readmission within 30 days.", ss["Bodyx"]))
+        f"The file is <b>{ctx.get('dataset_name', 'the loaded dataset')}</b>. The table below lists its columns, "
+        "their type, what they hold and how each one is treated by the pipeline. Every count in this report comes "
+        "from that file as it was loaded, not from a cached copy.", ss["Bodyx"]))
     attrs = ctx.get("attribute_table")
     if isinstance(attrs, pd.DataFrame) and not attrs.empty:
         story.append(_table(attrs, widths=[3.3 * cm, 1.9 * cm, 5.4 * cm, 1.8 * cm, 3.0 * cm], max_rows=26))
     story.append(Paragraph(
-        "Source: UCI Machine Learning Repository, dataset 296, 'Diabetes 130-US hospitals for years 1999-2008' "
-        "(archive.ics.uci.edu/dataset/296/diabetes+130-us+hospitals+for+years+1999-2008). The original file is kept "
-        "unchanged in <i>data/diabetic_data.csv.gz</i>; all cleaning happens in code so the raw data stays auditable.",
-        ss["Small"]))
+        "The file is read exactly as it is and never rewritten: all cleaning happens in code, so the raw data stays "
+        "auditable and the cleaning steps can be replayed.", ss["Small"]))
     story.append(Spacer(1, 8))
 
     # ---------- 3. cleaning ----------
@@ -357,12 +355,10 @@ def build_pdf_report(ctx: Dict, out_path, title: str = "30-Day Hospital Readmiss
     # ---------- 11. reproducibility ----------
     story.append(Paragraph("11. Reproducibility", ss["H1x"]))
     story.append(Paragraph(
-        "All numbers in this report come from <i>python scripts/build_report_diabetes.py</i>, which fixes the random "
-        "seed at 42, recomputes every table and figure into <i>reports/</i> and <i>reports/figures/</i>, and saves the "
-        "trained model to <i>models/readmission_model.joblib</i>. The step-by-step notebook "
-        "(<i>notebooks/diabetes_analysis_simple.ipynb</i>) repeats the same analysis cell by cell with its outputs stored. The application runs with <i>streamlit run app.py</i>. The same pipeline "
-        "was re-run on a second dataset (Titanic) that played no part in development, to show that the general "
-        "pages are dataset-independent; that run is recorded in <i>reports/flexibility_test.txt</i>.", ss["Bodyx"]))
+        "The report is generated by the application itself (<i>streamlit run app.py</i>) from the dataset currently "
+        "loaded, so its numbers are the numbers on screen. The same pipeline, page by page, is what the submitted "
+        "notebook (<i>notebooks/diabetes_prediction.ipynb</i>) walks through with stored outputs, and every figure in "
+        "this report is computed from the loaded data at the moment it is generated.", ss["Bodyx"]))
     refs = ctx.get("references", [])
     if refs:
         story.append(Paragraph("References", ss["H2x"]))
