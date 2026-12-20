@@ -13,14 +13,13 @@ application that predicts whether a person has diabetes from eight routine healt
   0.482, recall 0.921, ROC-AUC 0.979, accuracy 0.909. It catches 1,566 of the 1,700 positives in the test set,
   misses 134 and raises 1,685 false alarms - the trade a screening tool should make.
 
-## Which notebook is which
+## The notebook
 
-The repository holds two notebooks and they are not interchangeable:
+The repository holds one notebook:
 
 | File | What it is |
 | --- | --- |
 | `notebooks/diabetes_prediction.ipynb` | **The submission.** 58 cells (50 code) in six parts, written for this project, executed top to bottom on the CSV in `data/`. Every number in the report, the slides and the app comes from it. |
-| `notebooks/diabetes_notebook_thomas.ipynb` | Thomas's own earlier notebook, kept exactly as he wrote it, byte for byte, for the record and for comparison. It reads a different file (`diabetic_data_with_missing.csv`) and is **not** the submitted analysis. |
 
 ## What the cleaning found
 
@@ -95,6 +94,8 @@ presentation/              Diabetes_Prediction_Slides.pptx
 docs/                      the four PDFs: walkthrough, defence guide, report, slides
 scripts/                   builders: the notebook, the metrics, the four documents, the slides
 requirements.txt           what the app needs
+.streamlit/config.toml     theme and server settings
+.gitignore
 ```
 
 ## Documents
@@ -107,6 +108,5 @@ requirements.txt           what the app needs
 ## Links
 
 - Repository: https://github.com/ThomasEmad/hospital-readmission
-- Live demo: https://hospital-readmission-2i3g.onrender.com - a free Render instance with 0.1 CPU, so the hosted app
-  runs the demo on a 25,000-row sample and says so on screen. The notebook, the report and the slides use all
-  100,000 rows.
+
+The application runs locally with `streamlit run app.py`; nothing is hosted.
