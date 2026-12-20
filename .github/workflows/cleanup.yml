@@ -1,0 +1,56 @@
+name: cleanup-old-project
+
+# One-shot: removes the files of the abandoned projects in a single commit.
+# This file is deleted in the same cleanup, so it stops running afterwards.
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+jobs:
+  remove:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Remove old project files
+        run: |
+          set -e
+          git config user.name "project-bot"
+          git config user.email "project-bot@users.noreply.github.com"
+          git rm -r --ignore-unmatch \
+            deploy \
+            models/readmission_model.joblib \
+            notebooks/diabetes_notebook_thomas.ipynb \
+            DEPLOY.md \
+            .github/workflows/unpack.yml \
+            scripts/prepare_hf_space.py \
+            scripts/deploy_hf_space.py \
+            scripts/build_walkthrough_thomas.py \
+            scripts/build_defense_ar.py \
+            scripts/build_report_diabetes.py \
+            scripts/build_slides_diabetes.py \
+            scripts/build_walkthrough_ar.py \
+            scripts/make_diabetes_notebook.py \
+            scripts/flexibility_test.py \
+            docs/build/defense_ar.html \
+            docs/build/walkthrough_ar.html \
+            docs/build/walkthrough_thomas.html \
+            presentation/Data_Mining_Project_Slides.pptx \
+            reports/class_profile.csv \
+            reports/descriptive_stats.csv \
+            reports/diabetes_metrics.json \
+            reports/feature_importance.csv \
+            reports/missing_before.csv \
+            reports/target_association.csv \
+            reports/figures \
+            reports/screenshots
+          if git diff --cached --quiet; then
+            echo "nothing to remove"
+            exit 0
+          fi
+          git commit -m "Remove the old project's files: deploy bundle, old notebook, old documents and outputs"
+          git push
