@@ -138,7 +138,9 @@ def init_state():
         ss.load_log = log
         ss.source_name = "diabetes_prediction_dataset.csv (100,000 rows)"
         ss.cleaning_log = []
-        ss.target = "class" if "class" in df.columns else None
+        ss.target = ("class" if "class" in df.columns else
+                     ("survived" if "survived" in df.columns else
+                      ("diabetes" if "diabetes" in df.columns else default_target(df))))
         ss.models = {}
         ss.results = None
         ss.ensembles = None
