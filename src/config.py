@@ -27,7 +27,7 @@ def _writable(path: Path) -> Path:
         probe.unlink()
         return path
     except OSError:
-        fallback = Path(tempfile.gettempdir()) / "ckd-project" / path.name
+        fallback = Path(tempfile.gettempdir()) / "analysis-project" / path.name
         fallback.mkdir(parents=True, exist_ok=True)
         return fallback
 
