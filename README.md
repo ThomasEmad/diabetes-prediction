@@ -21,7 +21,6 @@ The repository holds two notebooks and they are not interchangeable:
 | --- | --- |
 | `notebooks/diabetes_prediction.ipynb` | **The submission.** 58 cells (50 code) in six parts, written for this project, executed top to bottom on the CSV in `data/`. Every number in the report, the slides and the app comes from it. |
 | `notebooks/diabetes_notebook_thomas.ipynb` | Thomas's own earlier notebook, kept exactly as he wrote it, byte for byte, for the record and for comparison. It reads a different file (`diabetic_data_with_missing.csv`) and is **not** the submitted analysis. |
-| `notebooks/diabetes_analysis_simple.ipynb` | An earlier short version, kept for history. Not the submission. |
 
 ## What the cleaning found
 
@@ -89,8 +88,8 @@ column, and the same cleaning, EDA, preprocessing, training and export pages ada
 ```
 app.py                     Streamlit application (8 pages)
 src/                       reusable pipeline: io_utils, cleaning, eda, viz, preprocessing, modeling, quality, report
-data/                      diabetes_prediction_dataset.csv (+ .csv.gz), plus the CKD and Titanic demos
-notebooks/                 the submitted notebook, Thomas's own notebook, an earlier short version
+data/                      diabetes_prediction_dataset.csv (+ .csv.gz) and titanic.csv (the second demo)
+notebooks/                 diabetes_prediction.ipynb (the submission) and diabetes_notebook_thomas.ipynb
 models/                    saved model and scaler from the notebook
 reports/                   metrics, figures and tables produced by the pipeline
 docs/                      walkthrough, defence guide, report and slides (PDF)

@@ -108,7 +108,7 @@ def load_csv_bytes(data: bytes, name: str):
 
 def load_demo(which: str):
     """Built-in demo datasets. The diabetes file ships gzipped to keep the repo small."""
-    files = {"diabetes": "diabetes_prediction_dataset.csv", "ckd": "uci_ckd.csv", "titanic": "titanic.csv"}
+    files = {"diabetes": "diabetes_prediction_dataset.csv", "titanic": "titanic.csv"}
     df, log = io_utils.load_dataset(DATA_DIR / files[which])
     return df, log
 
@@ -221,18 +221,13 @@ with st.sidebar:
     st.caption("Data Mining final project - interactive analysis")
 
     st.markdown("**Data source**")
-    src = st.radio("Source", ["Demo: Diabetes prediction (100,000 rows)", "Demo: CKD (400 rows)",
-                              "Demo: Titanic", "Upload a file"],
+    src = st.radio("Source", ["Demo: Diabetes prediction (100,000 rows)", "Demo: Titanic", "Upload a file"],
                    label_visibility="collapsed", index=0)
     if src == "Demo: Diabetes prediction (100,000 rows)":
         if ss.source_name != "diabetes_prediction_dataset.csv (100,000 rows)":
             df, log = load_demo("diabetes")
             df, ss.sample_note = maybe_sample(df, "the diabetes file")
             reset_data(df, "diabetes_prediction_dataset.csv (100,000 rows)", log)
-    elif src == "Demo: CKD (400 rows)":
-        if ss.source_name != "uci_ckd.csv (UCI demo)":
-            df, log = load_demo("ckd")
-            reset_data(df, "uci_ckd.csv (UCI demo)", log)
     elif src == "Demo: Titanic":
         if ss.source_name != "titanic.csv (demo)":
             df, log = load_demo("titanic")
@@ -270,8 +265,6 @@ with st.sidebar:
         # copy alone was enough to run out of memory, and every click then looked like it did nothing.
         if ss.source_name.startswith("diabetes_prediction"):
             fresh, log = load_demo("diabetes")
-        elif ss.source_name.startswith("uci_ckd"):
-            fresh, log = load_demo("ckd")
         elif ss.source_name.startswith("titanic"):
             fresh, log = load_demo("titanic")
         else:
