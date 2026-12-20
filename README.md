@@ -89,12 +89,12 @@ column, and the same cleaning, EDA, preprocessing, training and export pages ada
 app.py                     Streamlit application (8 pages)
 src/                       reusable pipeline: io_utils, cleaning, eda, viz, preprocessing, modeling, quality, report
 data/                      diabetes_prediction_dataset.csv (the only dataset the app loads)
-notebooks/                 diabetes_prediction.ipynb (the submission) and diabetes_notebook_thomas.ipynb
-models/                    saved model and scaler from the notebook
-reports/                   metrics, figures and tables produced by the pipeline
-docs/                      walkthrough, defence guide, report and slides (PDF)
-scripts/                   builders for the notebook, metrics, documents and deployment
-presentation/              slide sources
+notebooks/                 diabetes_prediction.ipynb - the submission, executed with outputs stored
+reports/                   notebook_metrics.json, the numbers the report and slide builders read
+presentation/              Diabetes_Prediction_Slides.pptx
+docs/                      the four PDFs: walkthrough, defence guide, report, slides
+scripts/                   builders: the notebook, the metrics, the four documents, the slides
+requirements.txt           what the app needs
 ```
 
 ## Documents
