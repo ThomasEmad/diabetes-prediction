@@ -1,9 +1,0 @@
-feature,mean_0,mean_1,std_diff
-number_inpatient,0.562,1.224,-0.524
-number_emergency,0.178,0.357,-0.193
-discharge_disposition_id,3.621,4.469,-0.161
-number_diagnoses,7.389,7.693,-0.157
-time_in_hospital,4.349,4.768,-0.14
-num_medications,15.911,16.903,-0.122
-num_lab_procedures,42.954,44.226,-0.065
-number_outpatient,0.361,0.437,-0.06
