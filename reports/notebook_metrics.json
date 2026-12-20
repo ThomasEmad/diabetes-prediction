@@ -1,0 +1,129 @@
+{
+  "dataset": {
+    "rows": 100000,
+    "cols": 9
+  },
+  "models": [
+    {
+      "model": "Gradient Boosting",
+      "accuracy": 0.909,
+      "precision_pos": 0.482,
+      "recall_pos": 0.921,
+      "f1_pos": 0.633,
+      "roc_auc": 0.979
+    },
+    {
+      "model": "KNN",
+      "accuracy": 0.954,
+      "precision_pos": 0.981,
+      "recall_pos": 0.466,
+      "f1_pos": 0.632,
+      "roc_auc": 0.951
+    },
+    {
+      "model": "AdaBoost",
+      "accuracy": 0.894,
+      "precision_pos": 0.44,
+      "recall_pos": 0.911,
+      "f1_pos": 0.593,
+      "roc_auc": 0.975
+    },
+    {
+      "model": "Logistic Regression",
+      "accuracy": 0.886,
+      "precision_pos": 0.419,
+      "recall_pos": 0.894,
+      "f1_pos": 0.571,
+      "roc_auc": 0.963
+    },
+    {
+      "model": "Voting (LR+RF+GB)",
+      "accuracy": 0.847,
+      "precision_pos": 0.354,
+      "recall_pos": 0.965,
+      "f1_pos": 0.518,
+      "roc_auc": 0.976
+    },
+    {
+      "model": "Bagging (DT)",
+      "accuracy": 0.753,
+      "precision_pos": 0.255,
+      "recall_pos": 0.992,
+      "f1_pos": 0.406,
+      "roc_auc": 0.971
+    },
+    {
+      "model": "Random Forest",
+      "accuracy": 0.75,
+      "precision_pos": 0.252,
+      "recall_pos": 0.986,
+      "f1_pos": 0.401,
+      "roc_auc": 0.958
+    },
+    {
+      "model": "Extra Trees",
+      "accuracy": 0.697,
+      "precision_pos": 0.218,
+      "recall_pos": 0.991,
+      "f1_pos": 0.357,
+      "roc_auc": 0.949
+    },
+    {
+      "model": "SVM",
+      "accuracy": 0.684,
+      "precision_pos": 0.211,
+      "recall_pos": 0.991,
+      "f1_pos": 0.348,
+      "roc_auc": 0.902
+    },
+    {
+      "model": "Decision Tree",
+      "accuracy": 0.681,
+      "precision_pos": 0.21,
+      "recall_pos": 0.996,
+      "f1_pos": 0.346,
+      "roc_auc": 0.954
+    },
+    {
+      "model": "Naive Bayes",
+      "accuracy": 0.178,
+      "precision_pos": 0.094,
+      "recall_pos": 1.0,
+      "f1_pos": 0.171,
+      "roc_auc": 0.917
+    }
+  ],
+  "best": {
+    "model": "Gradient Boosting",
+    "accuracy": 0.909,
+    "precision_pos": 0.482,
+    "recall_pos": 0.921,
+    "f1_pos": 0.633,
+    "roc_auc": 0.979
+  },
+  "best_confusion": [
+    [
+      16615,
+      1685
+    ],
+    [
+      134,
+      1566
+    ]
+  ],
+  "duplicates_dropped": {
+    "model": "Logistic Regression",
+    "f1_pos": 0.5739,
+    "precision_pos": 0.0,
+    "recall_pos": 0.0,
+    "roc_auc": 0.0
+  },
+  "duplicates_kept_lr": 0.5705,
+  "importance": {
+    "HbA1c_level": 0.451,
+    "blood_glucose_level": 0.311,
+    "age": 0.14,
+    "bmi": 0.063
+  },
+  "source": "notebooks/diabetes_prediction.ipynb (executed), cells 45-52"
+}
