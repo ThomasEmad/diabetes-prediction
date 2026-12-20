@@ -1,11 +1,69 @@
-# 30-Day Hospital Readmission Prediction with Machine Learning
+# Diabetes Prediction with Machine Learning
 
-Data Mining final project. An interactive Streamlit application plus a reproducible analysis pipeline that predicts whether a patient will be readmitted to hospital **within 30 days** of being discharged, using 101,766 real hospital visits.
+Data Mining final project. A reproducible analysis pipeline, a step-by-step notebook, and an interactive Streamlit
+application that predicts whether a person has diabetes from eight routine health measurements, on 100,000 records.
 
-- **Dataset:** [UCI Machine Learning Repository, Diabetes 130-US hospitals (1999-2008)](https://archive.ics.uci.edu/dataset/296/diabetes+130-us+hospitals+for+years+1999-2008) - 101,766 visits, 50 columns, 71,518 distinct patients. The file is kept in `data/diabetic_data.csv.gz`.
-- **Target:** `readmitted_30d` = 1 when the visit was followed by a readmission in less than 30 days (11.2% of the visits), 0 otherwise. The original three-way label (`NO`, `>30`, `<30`) is collapsed to two classes on purpose: the question a hospital acts on is "does this patient come back soon?", and the `>30` group would otherwise sit between two outcomes that lead to different decisions.
-- **Result:** best F1 on the 30-day class is 0.2585 (gradient boosting, class weights on), with ROC-AUC around 0.65. Random forest 0.2530, voting ensemble 0.2503, logistic regression 0.2404. This dataset is genuinely hard; the report says so instead of quoting the 88% accuracy a "never readmitted" model would score.
-- **Leakage check:** the split is by patient, not by row, so the same patient never appears in training and test. Measured cost of getting this wrong: F1 0.259 with a random split versus 0.2404 with the patient split.
+- **Dataset:** `data/diabetes_prediction_dataset.csv` - 100,000 rows, 9 columns, from the Kaggle
+  "Diabetes Prediction Dataset" (originally drawn from the CDC BRFSS-style survey). Eight inputs
+  (`gender`, `age`, `hypertension`, `heart_disease`, `smoking_history`, `bmi`, `HbA1c_level`, `blood_glucose_level`)
+  and one target, `diabetes`.
+- **Target:** `diabetes` = 1 in 8,500 rows (8.5%). The small positive class is the whole difficulty of the project:
+  a model that answers "no" every time is 91.5% accurate and useless.
+- **Result:** the best of eleven models is **Gradient Boosting**: **F1 0.633** on the positive class, precision
+  0.482, recall 0.921, ROC-AUC 0.979, accuracy 0.909. It catches 1,566 of the 1,700 positives in the test set,
+  misses 134 and raises 1,685 false alarms - the trade a screening tool should make.
+
+## Which notebook is which
+
+The repository holds two notebooks and they are not interchangeable:
+
+| File | What it is |
+| --- | --- |
+| `notebooks/diabetes_prediction.ipynb` | **The submission.** 58 cells (50 code) in six parts, written for this project, executed top to bottom on the CSV in `data/`. Every number in the report, the slides and the app comes from it. |
+| `notebooks/diabetes_notebook_thomas.ipynb` | Thomas's own earlier notebook, kept exactly as he wrote it, byte for byte, for the record and for comparison. It reads a different file (`diabetic_data_with_missing.csv`) and is **not** the submitted analysis. |
+| `notebooks/diabetes_analysis_simple.ipynb` | An earlier short version, kept for history. Not the submission. |
+
+## What the cleaning found
+
+Counted before anything was changed, in this order:
+
+1. **Missing cells:** `isnull()` returns 0 everywhere. The data looks complete and is not.
+2. **The hidden missing:** `smoking_history` writes "No Info" for 35,816 rows (35.8%). Converted to a real missing
+   value, that is 35,816 cells, **4.0% of the whole table**.
+3. **Duplicates:** 3,854 identical rows (3.85%), 96,146 unique. **Kept**, and the notebook measures it instead of
+   arguing: logistic regression scores 0.5705 with the duplicates and 0.5739 without, so dropping is 0.0034 better.
+   That difference is inside noise, and it does not justify deleting 3,854 records that may belong to different
+   people - the number is printed next to the decision.
+4. **Overlapping categories:** `smoking_history` has five labels that describe three states (`not current` and `ever`
+   are `former`). Collapsed to `never` / `former` / `current`, and the unknown group filled as its own category
+   `unknown` rather than an invented habit.
+5. **Implausible values:** 911 rows under age 1, 17,219 under 18, 115 with BMI over 60, 1,476 with BMI under 15.
+   Counted and kept: rare, not impossible. HbA1c (3.5-9.0) and glucose (80-300) are capped by the source.
+
+## Models compared
+
+Trained on a 20,000-row sample of the training split for speed, scored on the full 20,000-row stratified test set.
+Every model that accepts class weights gets them, and the table is ranked by F1 on the positive class, not accuracy.
+
+| Model | F1 | Precision | Recall | ROC-AUC |
+| --- | --- | --- | --- | --- |
+| **Gradient Boosting** | **0.633** | 0.482 | 0.921 | 0.979 |
+| KNN | 0.632 | 0.981 | 0.466 | 0.951 |
+| AdaBoost | 0.593 | 0.440 | 0.911 | 0.975 |
+| Logistic Regression | 0.571 | 0.419 | 0.894 | 0.963 |
+| Voting (LR + RF + GB) | 0.518 | 0.354 | 0.965 | 0.976 |
+| Bagging (DT) | 0.406 | 0.255 | 0.992 | 0.971 |
+| Random Forest | 0.401 | 0.252 | 0.986 | 0.958 |
+| Extra Trees | 0.357 | 0.218 | 0.991 | 0.949 |
+| SVM | 0.348 | 0.211 | 0.991 | 0.902 |
+| Decision Tree | 0.346 | 0.210 | 0.996 | 0.954 |
+| Naive Bayes | 0.171 | 0.094 | 1.000 | 0.917 |
+
+The voting ensemble lands below its own best member: the three members put their probabilities on different
+scales, so averaging pulls the result towards the middle. That is reported rather than hidden.
+
+HbA1c (0.451), blood glucose (0.311), age (0.140) and BMI (0.063) are the columns the forest leans on, in that
+order, which matches what a clinician would say.
 
 ## Install
 
@@ -23,73 +81,33 @@ Python 3.10 or newer.
 streamlit run app.py
 ```
 
-Then open http://localhost:8501. The diabetes data loads by default; use the sidebar to switch to the small CKD demo, the Titanic demo, or to upload a CSV/Excel file.
+The app opens on the diabetes dataset. It is dataset-independent: upload any CSV or Excel file, pick the target
+column, and the same cleaning, EDA, preprocessing, training and export pages adapt to its columns.
 
-| Page | What it does |
-| --- | --- |
-| Dashboard | Rows, columns, missing cells, duplicates, quality score, automatic findings |
-| Data Explorer | Dimensions, data types, first/last records, descriptive statistics, column roles |
-| Data Cleaning | Per-column imputation strategy, duplicates, type conversion, category normalisation, outliers, cleaning log |
-| EDA | Univariate, bivariate, correlation, target analysis, group-by |
-| Visualization | Eight chart types with filters, PNG download |
-| Preprocessing | Encoding, scaling, imputation, patient-grouped split, feature ranking, transformed matrix preview |
-| Machine Learning | The train/test split as a control you can change (ratio, random state, row counts, class balance in each part), seven models + six ensembles, cross-validation, metrics on the small class as well as weighted, confusion matrix, ROC, feature importance, single and batch prediction |
-| Export | Cleaned CSV, Excel workbook, cleaning log, figures ZIP, trained model, generated PDF report |
-
-Two speed decisions are visible in the app rather than hidden: training uses a random sample capped at 10,000 rows by a slider (the test rows are never sampled), and the ensembles are behind a checkbox. Measured on the full 101,766-row demo: about 10 seconds for the four default models, about 58 seconds with all ten.
-
-## Reproduce the analysis
-
-```bash
-python scripts/make_diabetes_notebook.py    # regenerates the notebook
-jupyter nbconvert --to notebook --execute --inplace notebooks/diabetes_analysis_simple.ipynb
-```
-
-Two notebooks are in `notebooks/`:
-
-- **`diabetes_notebook_thomas.ipynb` is the submission.** It is Thomas's own notebook, exactly as he wrote it: 94 cells, 65 of them code, grouped in six parts (cleaning, EDA, charts, preprocessing, machine learning, save and predict). Open this one.
-- `diabetes_analysis_simple.ipynb` is the companion: the same project written cell by cell in the simplest form (65 cells, one idea per cell, no functions or classes), with its outputs stored. It is there for reading alongside, not as the submission.
-
-## Project layout
+## Repository layout
 
 ```
-app.py                     Streamlit application
-src/
-  io_utils.py              loading (CSV/Excel/gzip), whitespace/sentinel handling, type inference
-  quality.py               automatic data-quality report and score
-  cleaning.py              imputation, duplicates, type conversion, outliers, category normalisation
-  eda.py                   frequencies, group-bys, correlations, Cramer's V, target association
-  viz.py                   every chart (shared by the app, the pipeline and the report)
-  preprocessing.py         pipeline builder, patient-grouped split, encoding, scaling, feature selection, oversampling
-  modeling.py              model zoo, class weighting, tuning, metrics, ensembles, persistence
-  report.py                PDF report builder (ReportLab)
-  config.py                paths and palette
-scripts/
-  make_diabetes_notebook.py  builds the simple notebook
-  build_report.py            documentation PDF
-  build_slides.py            presentation
-  build_walkthrough_ar.py    Arabic step-by-step walkthrough
-  flexibility_test.py        runs the pipeline on an unseen dataset
-data/                      diabetic_data.csv.gz (main), uci_ckd.csv, titanic.csv
-docs/                      Project_Report.pdf, Defense_Guide_AR.pdf, Walkthrough_AR.pdf
-reports/                   tables, figures, metrics, screenshots
-models/                    readmission_model.joblib (pipeline + label encoder)
-notebooks/                 diabetes_notebook_thomas.ipynb (submission) + diabetes_analysis_simple.ipynb (companion)
-presentation/              slides
+app.py                     Streamlit application (8 pages)
+src/                       reusable pipeline: io_utils, cleaning, eda, viz, preprocessing, modeling, quality, report
+data/                      diabetes_prediction_dataset.csv (+ .csv.gz), plus the CKD and Titanic demos
+notebooks/                 the submitted notebook, Thomas's own notebook, an earlier short version
+models/                    saved model and scaler from the notebook
+reports/                   metrics, figures and tables produced by the pipeline
+docs/                      walkthrough, defence guide, report and slides (PDF)
+scripts/                   builders for the notebook, metrics, documents and deployment
+presentation/              slide sources
 ```
 
-## Method summary
+## Documents
 
-1. **Cleaning.** Count first: 181,168 missing cells (3.5%). Then the hidden ones - the file writes missing as `?` in seven columns, and gender holds `Unknown/Invalid` - which is 192,852 cells, so after converting them the count is 374,020 (7.4%). Only then the decision per column: `weight` is 96.9% empty so it is dropped rather than invented, with the two identifiers and two billing columns; outliers are counted (2,252 cells) and kept. Nothing is dropped silently: the notebook prints what went and why.
-2. **EDA.** Readmissions rise with the number of earlier inpatient visits, with discharge to a care facility, and with a longer stay; the drug columns move far less than students usually expect.
-3. **Preprocessing.** Fitted on the training rows only, then applied to the test rows: median for numbers, most frequent for categories, standard scaling, one-hot encoding (131 columns out of the 44 kept).
-4. **Models.** Six single models (logistic regression, decision tree, random forest, gradient boosting, SVM, naive Bayes) and four ensembles (bagging, extra trees, AdaBoost, soft voting), all on the same split and the same pipeline. KNN was tested and left out: with 11% positives its neighbours almost always vote no.
-5. **The 11% problem.** Only 11 of every 100 visits end in a readmission within 30 days, so a model that always says "no" is 88% right and useless. Every model that accepts class weights gets them (the ones that do not get the same weights as row weights), the trees are depth-capped so they do not memorise, and the table scores F1 on the small class instead of accuracy.
-6. **Interpretation.** Permutation importance on the original columns, not on the encoded ones, so the result can be explained in clinical terms.
+- `docs/Walkthrough_Prediction_AR.pdf` - the notebook explained cell by cell, in Arabic.
+- `docs/Defense_Prediction_AR.pdf` - the numbers to memorise and the answers to the oral questions, in Arabic.
+- `docs/Project_Report.pdf` - the written report.
+- `docs/Slides.pdf` - the presentation.
 
-## Notes
+## Links
 
-- The numbers in the report come from the executed notebook and from `reports/`, with seed 42, so text and tables cannot drift apart.
-- The application never hard-codes column names for its general pages; only the demo loader knows the diabetes file and its target column.
 - Repository: https://github.com/ThomasEmad/hospital-readmission
-- Live demo: https://hospital-readmission-2i3g.onrender.com (free Render instance). It runs on a 25,000-row sample of the diabetes file so the pages answer in seconds on 0.1 CPU, and it says so on screen; the notebook, the report and the slides use all 101,766 rows.
+- Live demo: https://hospital-readmission-2i3g.onrender.com - a free Render instance with 0.1 CPU, so the hosted app
+  runs the demo on a 25,000-row sample and says so on screen. The notebook, the report and the slides use all
+  100,000 rows.

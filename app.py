@@ -1,9 +1,9 @@
-"""Hospital Readmission - interactive data analysis and machine learning application.
+"""Diabetes Prediction - interactive data analysis and machine learning application.
 
 Run with:  streamlit run app.py
 
 The app is dataset-independent: every general page adapts to the columns of the
-loaded file. The diabetes readmission dataset ships as the default so the project can be
+loaded file. The diabetes prediction dataset ships as the default so the project can be
 demonstrated in one click.
 """
 from __future__ import annotations
@@ -21,7 +21,7 @@ from src import cleaning, eda, io_utils, modeling, preprocessing, quality, viz
 from src.config import DATA_DIR, DEMO_SAMPLE_ROWS, MODEL_DIR, REPORT_DIR, SHIPPED_MODEL
 from src.report import build_pdf_report
 
-st.set_page_config(page_title="Hospital Readmission | Data Mining Project", page_icon="🏥", layout="wide")
+st.set_page_config(page_title="Diabetes Prediction | Data Mining Project", page_icon="🏥", layout="wide")
 
 # --------------------------------------------------------------------------------------
 # styling
@@ -108,14 +108,8 @@ def load_csv_bytes(data: bytes, name: str):
 
 def load_demo(which: str):
     """Built-in demo datasets. The diabetes file ships gzipped to keep the repo small."""
-    files = {"diabetes": "diabetic_data.csv.gz", "ckd": "uci_ckd.csv", "titanic": "titanic.csv"}
+    files = {"diabetes": "diabetes_prediction_dataset.csv", "ckd": "uci_ckd.csv", "titanic": "titanic.csv"}
     df, log = io_utils.load_dataset(DATA_DIR / files[which])
-    if which == "diabetes" and "readmitted" in df.columns:
-        # The raw column has three values (NO / >30 / <30). The demo adds the binary
-        # question the project answers: readmitted within 30 days, yes or no.
-        df["readmitted_30d"] = (df["readmitted"] == "<30").astype(int)
-        df = df.drop(columns=["readmitted"])
-        log = list(log) + ["Added binary target readmitted_30d (1 = readmitted within 30 days)."]
     return df, log
 
 
@@ -142,7 +136,7 @@ def init_state():
         ss.df = df
         ss.raw_df = None          # the file is re-read on reset instead of holding a second copy in memory
         ss.load_log = log
-        ss.source_name = "diabetic_data.csv.gz (UCI demo)"
+        ss.source_name = "diabetes_prediction_dataset.csv (100,000 rows)"
         ss.cleaning_log = []
         ss.target = "class" if "class" in df.columns else None
         ss.models = {}
@@ -189,7 +183,9 @@ def reset_data(df, name, log):
     ss.ensembles = None
     ss.best = None
     ss.models = {}
-    ss.target = "class" if "class" in df.columns else ("survived" if "survived" in df.columns else default_target(df))
+    ss.target = ("class" if "class" in df.columns else
+                 ("survived" if "survived" in df.columns else
+                  ("diabetes" if "diabetes" in df.columns else default_target(df))))
 
 
 def working() -> pd.DataFrame:
@@ -221,18 +217,18 @@ init_state()
 ss = st.session_state
 
 with st.sidebar:
-    st.markdown("### Hospital Readmission")
+    st.markdown("### Diabetes Prediction")
     st.caption("Data Mining final project - interactive analysis")
 
     st.markdown("**Data source**")
-    src = st.radio("Source", ["Demo: Diabetes readmission (UCI, 101,766 rows)", "Demo: CKD (400 rows)",
+    src = st.radio("Source", ["Demo: Diabetes prediction (100,000 rows)", "Demo: CKD (400 rows)",
                               "Demo: Titanic", "Upload a file"],
                    label_visibility="collapsed", index=0)
-    if src == "Demo: Diabetes readmission (UCI, 101,766 rows)":
-        if ss.source_name != "diabetic_data.csv.gz (UCI demo)":
+    if src == "Demo: Diabetes prediction (100,000 rows)":
+        if ss.source_name != "diabetes_prediction_dataset.csv (100,000 rows)":
             df, log = load_demo("diabetes")
             df, ss.sample_note = maybe_sample(df, "the diabetes file")
-            reset_data(df, "diabetic_data.csv.gz (UCI demo)", log)
+            reset_data(df, "diabetes_prediction_dataset.csv (100,000 rows)", log)
     elif src == "Demo: CKD (400 rows)":
         if ss.source_name != "uci_ckd.csv (UCI demo)":
             df, log = load_demo("ckd")
@@ -272,7 +268,7 @@ with st.sidebar:
     if st.button("Reset to original data", use_container_width=True):
         # Re-read the file instead of keeping a second full copy of it in memory: on a small instance the
         # copy alone was enough to run out of memory, and every click then looked like it did nothing.
-        if ss.source_name.startswith("diabetic_data"):
+        if ss.source_name.startswith("diabetes_prediction"):
             fresh, log = load_demo("diabetes")
         elif ss.source_name.startswith("uci_ckd"):
             fresh, log = load_demo("ckd")
@@ -1041,5 +1037,5 @@ elif page == "Export":
                            mime="application/pdf")
 
 st.divider()
-st.caption("Built for the Data Mining final project - 30-day hospital readmission prediction. "
+st.caption("Built for the Data Mining final project - diabetes prediction on 100,000 records. "
            "Every number on screen is computed from the data currently loaded.")
