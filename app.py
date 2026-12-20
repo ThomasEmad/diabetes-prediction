@@ -63,43 +63,57 @@ def kpi_cards(items):
 
 
 def pretty_class(target, value):
-    """Words instead of 0/1 in the prediction result, for the targets we ship a demo for.
+    """Readable class label derived from the target column's own values.
 
-    Falls back to the raw class for any other target, so a user's own file still reads sensibly.
+    A 1 becomes the target's name and a 0 becomes "No <name>", so a diabetes
+    target reads "Diabetes" / "No diabetes" and any other file still reads
+    sensibly. Anything that is not 0/1 keeps its raw value.
     """
-    words = {
-        "diabetes": {0: "No diabetes", 1: "Diabetes"},
-        "survived": {0: "Did not survive", 1: "Survived"},
-        "class": {0: "No disease", 1: "Disease"},
-    }
+    name = str(target).replace("_", " ").strip()
     try:
-        return words.get(str(target), {}).get(int(value), str(value))
+        v = int(value)
     except (TypeError, ValueError):
         return str(value)
+    if v not in (0, 1):
+        return str(value)
+    if not name:
+        return str(value)
+    return name[:1].upper() + name[1:] if v == 1 else "No " + name.lower()
 
 
 def default_target(df):
     """Guess the target column of an unknown dataset.
 
-    Order: a binary 0/1 numeric column, then the last column if it is a small
-    text category, then the first such text column, then the last column. It is
-    only a default; the Preprocessing page lets the user pick any column.
+    Order: the last column when it looks like a target (a 0/1 column, or a small
+    text category), then the last column as it is, then a binary 0/1 column
+    anywhere, then the first small text category. In a file exported for a
+    supervised task the target is normally last, so that comes first. It is only
+    a default; the Preprocessing page lets the user pick any column.
     """
+    cols = list(df.columns)
+    if not cols:
+        return None
+    last = cols[-1]
+
+    def binary(c):
+        try:
+            vals = set(pd.to_numeric(df[c], errors="coerce").dropna().unique().tolist())
+        except Exception:
+            return False
+        return len(vals) == 2 and vals <= {0, 1}
+
+    def small_text(c):
+        try:
+            return io_utils.is_text_series(df[c]) and 2 <= df[c].nunique(dropna=True) <= 10
+        except Exception:
+            return False
+
     try:
-        for c in df.select_dtypes(include="number").columns:
-            vals = set(df[c].dropna().unique().tolist())
-            if len(vals) == 2 and vals <= {0, 1}:
-                return c
-        small = lambda c: io_utils.is_text_series(df[c]) and 2 <= df[c].nunique(dropna=True) <= 10
-        last = list(df.columns)[-1]
-        if small(last):
+        if binary(last) or small_text(last):
             return last
-        for c in df.columns:
-            if small(c):
-                return c
+        return last
     except Exception:
-        pass
-    return list(df.columns)[-1]
+        return last
 
 
 def model_file():
@@ -154,9 +168,7 @@ def init_state():
         ss.load_log = log
         ss.source_name = "diabetes_prediction_dataset.csv (100,000 rows)"
         ss.cleaning_log = []
-        ss.target = ("class" if "class" in df.columns else
-                     ("survived" if "survived" in df.columns else
-                      ("diabetes" if "diabetes" in df.columns else default_target(df))))
+        ss.target = default_target(df)
         ss.models = {}
         ss.results = None
         ss.ensembles = None
@@ -201,9 +213,7 @@ def reset_data(df, name, log):
     ss.ensembles = None
     ss.best = None
     ss.models = {}
-    ss.target = ("class" if "class" in df.columns else
-                 ("survived" if "survived" in df.columns else
-                  ("diabetes" if "diabetes" in df.columns else default_target(df))))
+    ss.target = default_target(df)
 
 
 def working() -> pd.DataFrame:
@@ -934,6 +944,7 @@ elif page == "Machine Learning":
                                                       f"Feature importance - {best_name}"), use_container_width=True)
 
             st.markdown("### Prediction")
+            st.caption(f"Predicting: **{ss.target}** - every answer below is about this column.")
             tab1, tab2 = st.tabs(["Enter one case", "Upload a file"])
             with tab1:
                 with st.form("single"):
